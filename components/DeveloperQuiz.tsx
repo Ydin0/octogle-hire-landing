@@ -12,90 +12,128 @@ import type { QuizConfig } from "@/components/Quiz";
 
 // Products our engineers have built, with the numbers Dan gave on 3 Dec 2026
 // (revenue toned down by Dan the same day: Leadey $100k+, Beekey $75k+).
-// Revenue is shown in the visitor's currency: UK figures are the USD figures
-// converted at 0.79 and rounded down. Items with no line yet show the name.
-type Work = { name: string; line: string; img?: string; logo?: string; stats?: { n: string; nUk?: string; l: string }[] };
+// "Quoted" is what each was pitched elsewhere; "built" is what our engineers
+// built it for (Dan, 3 Dec 2026). UK figures are the USD figures at 0.79:
+// quotes rounded down and build costs rounded up, so the saving is never
+// overstated.
+type Money = { us: number; uk: number };
+type Work = {
+  name: string;
+  line: string;
+  img: string;
+  stats: { n: string; nUk?: string; l: string }[];
+  quoted: Money;
+  built: Money;
+};
 
 const CASES: Work[] = [
   {
     name: "Beekey",
-    line: "Recruitment software. Built end to end by our engineers.",
+    line: "Recruitment software, built end to end by a couple of our developers.",
     img: "/work/beekey.jpg",
-    logo: "/work/logo-beekey.svg",
     stats: [{ n: "11,000+", l: "users" }, { n: "$75k+", nUk: "£55k+", l: "revenue a month" }],
+    quoted: { us: 250000, uk: 195000 },
+    built: { us: 16000, uk: 13000 },
   },
   {
     name: "Leadey",
     line: "A sales platform: find leads, call, email and close in one place.",
     img: "/work/leadey.jpg",
     stats: [{ n: "6,000+", l: "users" }, { n: "$100k+", nUk: "£75k+", l: "revenue a month" }],
+    quoted: { us: 300000, uk: 235000 },
+    built: { us: 20000, uk: 16000 },
   },
   {
     name: "Workchats",
     line: "An end-to-end work communication app: chat, calls and team feeds.",
     img: "/work/workchats.jpg",
-    logo: "/work/logo-workchats.svg",
     stats: [{ n: "3,000+", l: "users" }],
+    quoted: { us: 200000, uk: 155000 },
+    built: { us: 20000, uk: 16000 },
   },
   {
     name: "Unichats",
     line: "Communication for universities: chats, events and societies in one app.",
     img: "/work/unichats.jpg",
-    logo: "/work/logo-unichats.svg",
     stats: [{ n: "5,000+", l: "users" }],
+    quoted: { us: 200000, uk: 155000 },
+    built: { us: 20000, uk: 16000 },
   },
 ];
 
-const MORE: { name: string; logo?: string }[] = [
-  { name: "Hyrra" },
-  { name: "Artista Tours", logo: "/work/logo-artistatours.svg" },
-  { name: "Shipyon" },
-  { name: "The Care App", logo: "/work/logo-thecareapp.svg" },
-  { name: "Scylla" },
-  { name: "1VA", logo: "/work/logo-1va.svg" },
-];
+const MORE = ["Hyrra", "Artista Tours", "Shipyon", "The Care App", "Scylla", "1VA"];
+
+const fmt = (n: number, market: "uk" | "us") => (market === "uk" ? "£" : "$") + n.toLocaleString("en-GB");
+
+function PriceCompare({ w, market }: { w: Work; market: "uk" | "us" }) {
+  const quoted = w.quoted[market];
+  const built = w.built[market];
+  const less = Math.floor((1 - built / quoted) * 100);
+  return (
+    <div className="mt-5 rounded-xl border border-white/10 bg-black/20 p-4">
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="text-[12.5px] uppercase tracking-wide text-white/50">Quoted elsewhere</p>
+        <p className="font-display text-[17px] font-semibold text-white/50 line-through decoration-rose-400/80 decoration-2">{fmt(quoted, market)}</p>
+      </div>
+      <div className="mt-2 h-2.5 w-full rounded-full bg-white/15" />
+      <div className="mt-4 flex items-baseline justify-between gap-3">
+        <p className="text-[12.5px] uppercase tracking-wide text-sky-300">We built it for</p>
+        <p className="font-display text-[24px] font-semibold leading-none text-white">{fmt(built, market)}</p>
+      </div>
+      <div className="mt-2 h-2.5 rounded-full bg-sky-300" style={{ width: `${Math.max(4, (built / quoted) * 100)}%` }} />
+      <p className="mt-4 inline-block rounded-full bg-good/15 px-3 py-1 text-[13px] font-semibold text-good">{less}% less than the quote</p>
+    </div>
+  );
+}
 
 function Showcase({ market }: { market: "uk" | "us" }) {
   return (
-    <section className="-mx-5 -mb-5 mt-10 rounded-b-3xl sm:-mb-7 bg-navy-950 px-5 pb-8 pt-8 text-white sm:-mx-7 sm:px-7">
-      <p className="eyebrow text-[11px] text-sky-300">Built by our engineers</p>
-      <h3 className="mt-2 font-display text-[clamp(1.5rem,5vw,2rem)] font-semibold leading-tight">
-        Real products. Real users. <span className="text-sky-300">Real revenue.</span>
-      </h3>
-      <div className="mt-6 space-y-6">
-        {CASES.map((w) => (
-          <article key={w.name} className="overflow-hidden rounded-2xl border border-white/10 bg-white/[.04]">
-            {w.img && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={w.img} alt={`${w.name}, built by our engineers`} className="block w-full" loading="lazy" />
-            )}
-            <div className="p-5">
-              <p className="font-display text-[20px] font-semibold">{w.name}</p>
-              <p className="mt-1 text-[14.5px] leading-relaxed text-white/70">{w.line}</p>
-              {w.stats && (
-                <div className="mt-4 flex gap-6">
+    <section className="bg-navy-950 px-5 py-14 text-white sm:px-8 md:py-20">
+      <div className="mx-auto max-w-6xl">
+        <div className="text-center">
+          <p className="eyebrow text-[11px] text-sky-300">Built by our engineers</p>
+          <h3 className="mt-3 font-display text-[clamp(1.8rem,4.6vw,3rem)] font-semibold leading-[1.05] tracking-[-0.02em]">
+            Real products. Real users. <span className="text-sky-300">A fraction of the quote.</span>
+          </h3>
+          <p className="mx-auto mt-4 max-w-[38rem] text-[16px] leading-relaxed text-white/65">
+            Each of these was quoted six figures elsewhere. Our engineers built them for a fraction of that, and they&apos;re live today.
+          </p>
+        </div>
+        <div className="mt-10 grid gap-6 md:grid-cols-2">
+          {CASES.map((w) => (
+            <article key={w.name} className="flex flex-col overflow-hidden rounded-3xl border border-white/10 bg-white/[.04]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={w.img} alt={`${w.name}, built by our engineers`} className="aspect-[16/9] w-full object-cover object-top" loading="lazy" />
+              <div className="flex flex-1 flex-col p-6">
+                <p className="font-display text-[24px] font-semibold">{w.name}</p>
+                <p className="mt-1 text-[15px] leading-relaxed text-white/70">{w.line}</p>
+                <div className="mt-5 flex gap-8">
                   {w.stats.map((st) => (
                     <div key={st.l}>
-                      <p className="font-display text-[26px] font-semibold leading-none text-sky-300">
-                        {market === "uk" && st.nUk ? st.nUk : st.n}
-                      </p>
-                      <p className="mt-1 text-[12.5px] text-white/60">{st.l}</p>
+                      <p className="font-display text-[28px] font-semibold leading-none text-sky-300">{market === "uk" && st.nUk ? st.nUk : st.n}</p>
+                      <p className="mt-1 text-[12.5px] text-white/55">{st.l}</p>
                     </div>
                   ))}
                 </div>
-              )}
-            </div>
-          </article>
-        ))}
+                <div className="mt-auto">
+                  <PriceCompare w={w} market={market} />
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+        <div className="mt-10 text-center">
+          <p className="text-[13.5px] text-white/55">Also built by our engineers</p>
+          <ul className="mt-3 flex flex-wrap justify-center gap-2">
+            {MORE.map((n) => (
+              <li key={n} className="rounded-full border border-white/15 bg-white/5 px-4 py-1.5 text-[14px] text-white/85">{n}</li>
+            ))}
+          </ul>
+          <a href="#top" onClick={(e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="mt-9 inline-block rounded-2xl bg-white px-7 py-4 font-display text-[17px] font-medium text-navy-900 shadow-cta transition hover:bg-ice-100">
+            Book your call with Connor
+          </a>
+        </div>
       </div>
-      <p className="mt-7 text-[13px] text-white/60">Also built by our engineers</p>
-      <ul className="mt-3 flex flex-wrap gap-2">
-        {MORE.map((w) => (
-          <li key={w.name} className="rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-[13.5px] text-white/85">
-            {w.name}
-          </li>
-        ))}
-      </ul>
     </section>
   );
 }

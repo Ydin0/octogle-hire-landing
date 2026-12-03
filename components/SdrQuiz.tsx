@@ -1,32 +1,70 @@
 "use client";
 
 import QuizPage from "@/components/QuizPage";
-import type { QuizConfig } from "@/components/Quiz";
+import type { Market, QuizConfig } from "@/components/Quiz";
 
-// SDR quiz. Claims are the ones Dan confirmed on 18 Nov 2026: our SDRs average
-// 20+ booked meetings a month; 2M+ cold calls; we replace the rep if they're
-// not right; rolling monthly, no recruiter fee; set up in a day. Prices: from
-// £2,000 a month (UK), from $2,500 a month (US).
+// SDR quiz, rebuilt as a revenue calculator (Dan, 3 Dec 2026). The result
+// shows what one SDR could bring in: 20 booked meetings (our verified SDR
+// average) x the visitor's close rate x their deal value. Other claims are the
+// ones Dan confirmed on 18 Nov 2026: rolling monthly, no recruiter fee, set up
+// in a day, we replace the rep. Prices: from £2,000 a month (UK), from $2,500
+// a month (US). Leadey lines are worded as set-up, not as "included in the
+// price": dialler and data were extra on 20 Nov, so check with Dan first.
+const SDR_MEETINGS = 20;
+const PRICE: Record<Market, number> = { uk: 2000, us: 2500 };
+
+const money = (n: number, m: Market) =>
+  (m === "uk" ? "£" : "$") + Math.round(n).toLocaleString(m === "uk" ? "en-GB" : "en-US");
+
 const config: QuizConfig = {
   kind: "sdrs",
-  eyebrow: "60-second quiz",
-  headline: "How many more sales meetings could one SDR book you?",
-  sub: "Five quick taps. See what a trained SDR on the phones would look like for your business.",
+  eyebrow: "60-second calculator",
+  headline: "How much could one SDR add to your sales?",
+  sub: "Answer a few quick questions. See what a trained SDR booking your meetings would be worth to you.",
   questions: [
     { key: "what_you_sell", q: "What do you sell?", options: ["An agency service", "Software", "A professional service", "Something else"] },
     { key: "who_books_now", q: "Who books your sales meetings now?", options: ["Me / the founder", "My sales team", "An agency", "Nobody yet"] },
-    { key: "meetings_needed", q: "How many sales meetings do you book a month?", options: ["0 to 5", "6 to 15", "16 to 40", "More than 40"] },
-    { key: "headcount", q: "How many reps would you want?", options: ["1", "2 to 3", "4 or more", "Not sure yet"] },
+    { key: "meetings_now", q: "How many sales meetings do you book a month now?", options: ["0 to 5", "6 to 15", "16 to 40", "More than 40"] },
+    { key: "meetings_needed", q: "How many sales meetings do you need a month?", options: ["Up to 10", "10 to 20", "20 to 40", "More than 40"] },
+    {
+      key: "deal_value",
+      q: "How much do you sell your product or service for?",
+      input: { prefix: (m) => (m === "uk" ? "£" : "$"), placeholder: "5,000", help: "Your average deal value. A rough number is fine." },
+    },
+    {
+      key: "close_rate",
+      q: "What's your close rate?",
+      input: { suffix: "%", placeholder: "25", max: 100, help: "Out of every 10 sales meetings, how many become customers? 3 out of 10 is 30%." },
+    },
   ],
   lead: { service: "Hire sales reps", demand_type: "Sales", role: "SDR", location: "quiz - sdrs" },
-  result: (market) => ({
-    title: "A trained SDR could fill your calendar.",
-    points: [
-      "Our SDRs average 20+ booked meetings a month.",
-      market === "uk" ? "From £2,000 a month, rolling monthly, no recruiter fee." : "From $2,500 a month, rolling monthly, no recruiter fee.",
-      "Set up in a day, and we replace the rep if they're not right.",
-    ],
-  }),
+  result: (market, _first, a) => {
+    const value = Number(a.deal_value) || 0;
+    const rate = Math.min(100, Number(a.close_rate) || 0);
+    const revenue = SDR_MEETINGS * (rate / 100) * value;
+    const multiple = Math.floor(revenue / PRICE[market]);
+    const hasNumbers = value > 0 && rate > 0;
+    return {
+      title: hasNumbers
+        ? `One SDR could bring you ${money(revenue, market)} in new sales a month.`
+        : "A trained SDR could fill your calendar.",
+      sub: hasNumbers
+        ? `You close ${rate}% of your meetings at ${money(value, market)} each${a.meetings_needed ? `, and you need ${a.meetings_needed.toLowerCase()} meetings a month` : ""}.${multiple >= 2 ? ` That's ${multiple}x what the SDR costs.` : ""}`
+        : undefined,
+      breakdown: hasNumbers
+        ? `${SDR_MEETINGS} meetings × ${rate}% close rate × ${money(value, market)} = ${money(revenue, market)} a month`
+        : undefined,
+      points: [
+        `From ${money(PRICE[market], market)} a month. Rolling contract, no recruiter fee.`,
+        "Set up in a day, and we replace the rep if they're not right.",
+        "We set you up on Leadey.ai: the dialler and CRM your SDR calls from.",
+        "We show you where to get the leads, and run it end to end until meetings land in your calendar.",
+      ],
+      footnote: hasNumbers
+        ? `Based on our SDRs' average of ${SDR_MEETINGS}+ booked meetings a month and the numbers you entered. An estimate, not a promise: your results will vary.`
+        : undefined,
+    };
+  },
   bookingNote: "SDR quiz",
 };
 
