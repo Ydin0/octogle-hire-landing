@@ -66,6 +66,10 @@ const config: QuizConfig = {
     };
   },
   bookingNote: "SDR quiz",
+  extraLead: (market, a): Record<string, string> => {
+    const est = SDR_MEETINGS * (Math.min(100, Number(a.close_rate) || 0) / 100) * (Number(a.deal_value) || 0);
+    return est > 0 ? { sdr_revenue_estimate: `${money(est, market)} a month` } : {};
+  },
 };
 
 export default function SdrQuiz() {
