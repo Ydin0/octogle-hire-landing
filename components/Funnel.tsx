@@ -55,6 +55,8 @@ export function trackGoogleAdsLead(transactionId: string) {
   const gtag = (window as unknown as { gtag?: Gtag }).gtag;
   if (typeof gtag !== "function") return;
   try {
+    // GA4 key event, on the same tag as the Google Ads conversion.
+    gtag("event", "generate_lead", { transaction_id: transactionId });
     gtag("event", "conversion", {
       send_to: GOOGLE_ADS_LEAD_CONVERSION,
       value: 1.0,

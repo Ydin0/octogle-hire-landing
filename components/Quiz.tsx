@@ -1,0 +1,280 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import {
+  BookingFrame,
+  ErrorLine,
+  bookingSrc,
+  emailOk,
+  isFreeEmail,
+  readAttribution,
+  sendLead,
+  setAdvancedMatching,
+  track,
+  trackGoogleAdsLead,
+} from "@/components/Funnel";
+import { DIAL_CODES, PRIORITY_ISO2, composePhone } from "@/lib/dial-codes";
+
+// One-tap quiz funnel for Meta traffic. Question 1 is always UK or US: that
+// answer sets the currency, the dialling code and the Leadey campaign (the
+// /api/lead route sends US to Meta Lead Ads US, everything else to UK).
+// Then a few one-tap questions, then contact details (fires Lead), then the
+// result with Connor's calendar (booking fires Schedule).
+
+export type Market = "uk" | "us";
+
+export type QuizConfig = {
+  kind: "developers" | "sdrs";
+  eyebrow: string;
+  headline: string;
+  sub: string;
+  questions: { key: string; q: string; options: string[] }[];
+  lead: { service: string; demand_type: string; role: string; location: string };
+  result: (market: Market, first: string) => { title: string; points: string[] };
+  bookingNote: string;
+};
+
+const MARKETS: { m: Market; label: string; flag: string }[] = [
+  { m: "uk", label: "United Kingdom", flag: "🇬🇧" },
+  { m: "us", label: "United States", flag: "🇺🇸" },
+];
+
+export default function Quiz({ config }: { config: QuizConfig }) {
+  const [market, setMarket] = useState<Market | null>(null);
+  const [step, setStep] = useState(0); // 0 = market, 1..n = questions, n+1 = contact
+  const [a, setA] = useState<Record<string, string>>({});
+  const [f, setF] = useState({ name: "", email: "", phone: "", company: "", dialCc: "GB" });
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [done, setDone] = useState(false);
+  const eventId = useRef("lead_" + crypto.randomUUID());
+  const started = useRef(false);
+
+  const total = config.questions.length + 2; // market + questions + contact
+  const contactStep = config.questions.length + 1;
+  const freeEmail = emailOk(f.email) && isFreeEmail(f.email);
+
+  // ?preview=thanks&market=us shows the result screen without sending a lead.
+  useEffect(() => {
+    const q = new URLSearchParams(location.search);
+    if (q.get("preview") === "thanks") {
+      setMarket(q.get("market") === "us" ? "us" : "uk");
+      setDone(true);
+    }
+  }, []);
+
+  const begin = () => {
+    if (started.current) return;
+    started.current = true;
+    track("InitiateCheckout", { content_category: config.kind }, { eventID: "ic_" + eventId.current });
+  };
+
+  const pickMarket = (m: Market) => {
+    begin();
+    setMarket(m);
+    setF((prev) => ({ ...prev, dialCc: m === "us" ? "US" : "GB" }));
+    setStep(1);
+  };
+
+  const pick = (key: string, value: string) => {
+    setA((prev) => ({ ...prev, [key]: value }));
+    setStep((s) => s + 1);
+  };
+
+  const submit = async () => {
+    if (f.name.trim().length < 2) return setError("Add your name.");
+    if (!emailOk(f.email)) return setError("Add a valid email.");
+    if (f.phone.replace(/\D/g, "").length < 6) return setError("Add your mobile so Connor can reach you.");
+    setError("");
+    setSubmitting(true);
+    const phone = composePhone(f.dialCc, f.phone);
+    const answers = config.questions.map((q) => `${q.q} ${a[q.key] ?? "-"}`).join("; ");
+
+    setAdvancedMatching({ name: f.name, email: f.email, phone });
+    track("Lead", { content_category: config.kind, content_name: `quiz_${market}` }, { eventID: eventId.current });
+    trackGoogleAdsLead(eventId.current);
+
+    // status "partial" is the step at which /api/lead sends the CAPI Lead.
+    await sendLead({
+      name: f.name.trim(),
+      email: f.email.trim(),
+      email_type: isFreeEmail(f.email) ? "free" : "work",
+      phone,
+      company: f.company.trim() || undefined,
+      funnel: `quiz_${config.kind}`,
+      ...config.lead,
+      ...a,
+      market,
+      country: market === "us" ? "US" : "GB",
+      status: "partial",
+      captured_step: contactStep,
+      source: config.lead.location,
+      note: `Quiz (${config.kind}, ${market?.toUpperCase()}): ${answers}`,
+      page: location.href,
+      submitted_at: new Date().toISOString(),
+      event_id: eventId.current,
+      hero_variant: `quiz|${config.kind}|${market}`,
+      ...readAttribution(),
+    });
+    setSubmitting(false);
+    setDone(true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const chip =
+    "flex w-full items-center justify-between rounded-2xl border border-[var(--border-default)] bg-white px-5 py-4 text-left text-[16px] font-medium text-navy-900 transition hover:border-sky-500 hover:bg-ice-100/60 active:scale-[.99]";
+  const inputCls =
+    "mt-1 w-full rounded-xl border border-[var(--border-default)] bg-ice-100/40 px-4 py-3 text-[16px] text-navy-900 outline-none transition placeholder:text-[var(--text-faint)] focus:border-sky-500 focus:bg-white focus:shadow-glow";
+  const arrow = (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden className="shrink-0 text-steel-400">
+      <path d="M9 6l6 6-6 6" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+
+  if (done && market) {
+    const first = f.name.trim().split(/\s+/)[0] ?? "";
+    const r = config.result(market, first);
+    return (
+      <div>
+        <p className="eyebrow text-[11px] text-sky-600">Your result</p>
+        <h2 className="mt-2 font-display text-[clamp(1.6rem,4.4vw,2.3rem)] font-semibold leading-tight text-navy-900">
+          {r.title}
+        </h2>
+        <ul className="mt-5 space-y-2.5">
+          {r.points.map((p) => (
+            <li key={p} className="flex gap-2.5 text-[15.5px] text-steel-700">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden className="mt-1 shrink-0 text-good">
+                <path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              {p}
+            </li>
+          ))}
+        </ul>
+        <p className="mt-7 font-display text-[18px] font-semibold text-navy-900">
+          Last step: pick a time with Connor{first ? `, ${first}` : ""}.
+        </p>
+        <p className="mt-1 text-[14.5px] text-steel-600">A short video call. No obligation.</p>
+        <div className="mt-4">
+          <BookingFrame
+            eventId={eventId.current}
+            src={bookingSrc({
+              name: f.name.trim(),
+              email: f.email.trim(),
+              notes: `${config.bookingNote} (${market.toUpperCase()}). ${config.questions.map((q) => a[q.key]).filter(Boolean).join(" · ")}`,
+            })}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      {/* Progress */}
+      <div className="flex items-center gap-3">
+        {step > 0 && (
+          <button
+            type="button"
+            onClick={() => setStep((s) => s - 1)}
+            className="text-[14px] font-medium text-steel-600 hover:text-navy-900"
+            aria-label="Back"
+          >
+            ← Back
+          </button>
+        )}
+        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-ice-100">
+          <div className="h-full rounded-full bg-sky-500 transition-all duration-300" style={{ width: `${((step + 1) / total) * 100}%` }} />
+        </div>
+        <span className="text-[12.5px] tabular-nums text-steel-500">
+          {step + 1}/{total}
+        </span>
+      </div>
+
+      {step === 0 && (
+        <div className="mt-6">
+          <h2 className="font-display text-[22px] font-semibold text-navy-900">Where is your company based?</h2>
+          <div className="mt-4 space-y-3">
+            {MARKETS.map(({ m, label, flag }) => (
+              <button key={m} type="button" className={chip} onClick={() => pickMarket(m)}>
+                <span>
+                  <span className="mr-3 text-[20px]">{flag}</span>
+                  {label}
+                </span>
+                {arrow}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {step >= 1 && step < contactStep && (
+        <div className="mt-6" key={step}>
+          <h2 className="font-display text-[22px] font-semibold text-navy-900">{config.questions[step - 1].q}</h2>
+          <div className="mt-4 space-y-3">
+            {config.questions[step - 1].options.map((o) => (
+              <button key={o} type="button" className={chip} onClick={() => pick(config.questions[step - 1].key, o)}>
+                <span>{o}</span>
+                {arrow}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {step === contactStep && (
+        <div className="mt-6">
+          <h2 className="font-display text-[22px] font-semibold text-navy-900">Where should Connor send your result?</h2>
+          <div className="mt-4 space-y-3">
+            <label className="block text-[14px] font-medium text-steel-700">
+              Name
+              <input className={inputCls} autoComplete="name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+            </label>
+            <label className="block text-[14px] font-medium text-steel-700">
+              Work email
+              <input className={inputCls} type="email" autoComplete="email" inputMode="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
+              {freeEmail && <span className="mt-1 block text-[12.5px] text-steel-500">A work email gets you a faster reply.</span>}
+            </label>
+            <label className="block text-[14px] font-medium text-steel-700">
+              Mobile
+              <div className="mt-1 flex gap-2">
+                <select
+                  aria-label="Country dialling code"
+                  value={f.dialCc}
+                  onChange={(e) => setF({ ...f, dialCc: e.target.value })}
+                  className="rounded-xl border border-[var(--border-default)] bg-ice-100/40 px-2 py-3 text-[15px] text-navy-900"
+                >
+                  {PRIORITY_ISO2.map((iso) => {
+                    const c = DIAL_CODES.find((d) => d.iso2 === iso);
+                    return c ? <option key={`pri-${c.iso2}`} value={c.iso2}>{c.flag} {c.dial}</option> : null;
+                  })}
+                  <option disabled>──────</option>
+                  {DIAL_CODES.map((c) => (
+                    <option key={c.iso2} value={c.iso2}>{c.flag} {c.dial} {c.name}</option>
+                  ))}
+                </select>
+                <input className={inputCls + " mt-0"} type="tel" autoComplete="tel-national" inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
+              </div>
+            </label>
+            <label className="block text-[14px] font-medium text-steel-700">
+              Company <span className="font-normal text-steel-500">(optional)</span>
+              <input className={inputCls} autoComplete="organization" value={f.company} onChange={(e) => setF({ ...f, company: e.target.value })} />
+            </label>
+            {error && <ErrorLine>{error}</ErrorLine>}
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={submit}
+              className="w-full rounded-2xl bg-navy-900 px-6 py-4 font-display text-[17px] font-medium text-white shadow-cta transition hover:bg-navy-800 disabled:opacity-60"
+            >
+              {submitting ? "Sending…" : "See my result"}
+            </button>
+            <p className="text-center text-[12.5px] text-steel-500">
+              No spam. By continuing you agree to our{" "}
+              <a href="https://www.octoglehire.com/privacy" className="underline underline-offset-2">privacy policy</a>.
+            </p>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
