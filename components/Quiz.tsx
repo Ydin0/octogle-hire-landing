@@ -270,7 +270,7 @@ export default function Quiz({ config }: { config: QuizConfig }) {
                   aria-label="Country dialling code"
                   value={f.dialCc}
                   onChange={(e) => setF({ ...f, dialCc: e.target.value })}
-                  className="rounded-xl border border-[var(--border-default)] bg-ice-100/40 px-2 py-3 text-[15px] text-navy-900"
+                  className="w-[6.5rem] shrink-0 rounded-xl border border-[var(--border-default)] bg-ice-100/40 px-2 py-3 text-[15px] text-navy-900"
                 >
                   {PRIORITY_ISO2.map((iso) => {
                     const c = DIAL_CODES.find((d) => d.iso2 === iso);
@@ -281,7 +281,7 @@ export default function Quiz({ config }: { config: QuizConfig }) {
                     <option key={c.iso2} value={c.iso2}>{c.flag} {c.dial} {c.name}</option>
                   ))}
                 </select>
-                <input className={inputCls + " mt-0"} type="tel" autoComplete="tel-national" inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
+                <input className={inputCls.replace("mt-1 w-full", "min-w-0 flex-1")} type="tel" autoComplete="tel-national" inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
               </div>
             </label>
             <label className="block text-[14px] font-medium text-steel-700">
