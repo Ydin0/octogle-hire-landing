@@ -6,12 +6,12 @@ import type { QuizConfig } from "@/components/Quiz";
 // Developer quiz. Claims are the verified ones only (story-ad-copy config):
 // AI engineers building with Claude Code, full time, from £1,500 a month, no
 // placement fee; three engineer profiles within 48 hours (profiles, not a hire).
-// US developer price is not signed off yet, so the US result shows no price.
+// No price in this funnel (Dan, 3 Dec 2026): pricing is for the call.
 // Budget is asked after the contact step, so the lead is captured first
 // (Dan, 3 Dec 2026; replaces "never ask budget" for this quiz only).
-const US_DEV_PRICE: string | null = null;
 
-// Products our engineers have built, with the numbers Dan gave on 3 Dec 2026.
+// Products our engineers have built, with the numbers Dan gave on 3 Dec 2026
+// (revenue toned down by Dan the same day: Leadey $100k+, Beekey $75k+).
 // Revenue is shown in the visitor's currency: UK figures are the USD figures
 // converted at 0.79 and rounded down. Items with no line yet show the name.
 type Work = { name: string; line: string; img?: string; logo?: string; stats?: { n: string; nUk?: string; l: string }[] };
@@ -22,13 +22,13 @@ const CASES: Work[] = [
     line: "Recruitment software. Built end to end by our engineers.",
     img: "/work/beekey.jpg",
     logo: "/work/logo-beekey.svg",
-    stats: [{ n: "11,000+", l: "users" }, { n: "$600k+", nUk: "£470k+", l: "revenue a month" }],
+    stats: [{ n: "11,000+", l: "users" }, { n: "$75k+", nUk: "£55k+", l: "revenue a month" }],
   },
   {
     name: "Leadey",
     line: "A sales platform: find leads, call, email and close in one place.",
     img: "/work/leadey.jpg",
-    stats: [{ n: "6,000+", l: "users" }, { n: "$175k+", nUk: "£135k+", l: "revenue a month" }],
+    stats: [{ n: "6,000+", l: "users" }, { n: "$100k+", nUk: "£75k+", l: "revenue a month" }],
   },
   {
     name: "Workchats",
@@ -121,11 +121,11 @@ const config: QuizConfig = {
       return [`${c}5,000 to ${c}20,000`, `${c}20,000 to ${c}50,000`, `${c}50,000+`, "Not sure yet"];
     },
   },
-  result: (market) => ({
+  result: () => ({
     title: "Good news: we can match you.",
     points: [
       "AI engineers building with Claude Code, full time.",
-      market === "uk" ? "From £1,500 a month, no placement fee." : US_DEV_PRICE ? `From ${US_DEV_PRICE} a month, no placement fee.` : "No placement fee. Connor walks you through pricing on the call.",
+      "No placement fee.",
       "Three engineer profiles within 48 hours of the call.",
     ],
   }),
