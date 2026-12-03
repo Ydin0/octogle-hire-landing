@@ -42,6 +42,8 @@ export type QuizConfig = {
     answers: Record<string, string>,
   ) => { title: string; sub?: string; breakdown?: string; points: string[]; footnote?: string };
   bookingNote: string;
+  /** Extra fields sent to Leadey with the lead, worked out from the answers. */
+  extraLead?: (market: Market, answers: Record<string, string>) => Record<string, string>;
   /** Asked after the contact step, so the lead is already captured (Dan, 3 Dec 2026). */
   finalQuestion?: { key: string; q: string; options: (market: Market) => string[] };
   /** Shown under the calendar on the result screen. */
@@ -128,6 +130,7 @@ export default function Quiz({ config, onDone }: { config: QuizConfig; onDone?: 
       funnel: `quiz_${config.kind}`,
       ...config.lead,
       ...a,
+      ...(market ? config.extraLead?.(market, a) : {}),
       market,
       country: market === "us" ? "US" : "GB",
       status: "partial",
@@ -180,6 +183,11 @@ export default function Quiz({ config, onDone }: { config: QuizConfig; onDone?: 
   if (done && market) {
     const first = f.name.trim().split(/\s+/)[0] ?? "";
     const r = config.result(market, first, a);
+    const calendarUrl = bookingSrc({
+      name: f.name.trim(),
+      email: f.email.trim(),
+      notes: `${config.bookingNote} (${market.toUpperCase()}). ${config.questions.map((q) => a[q.key]).filter(Boolean).join(" · ")}`,
+    });
     return (
       <div>
         <p className="eyebrow text-[11px] text-sky-600">Your result</p>
@@ -206,15 +214,17 @@ export default function Quiz({ config, onDone }: { config: QuizConfig; onDone?: 
         </p>
         <p className="mt-1 text-[14.5px] text-steel-600">A short video call. No obligation.</p>
         <div className="mt-4">
-          <BookingFrame
-            eventId={eventId.current}
-            src={bookingSrc({
-              name: f.name.trim(),
-              email: f.email.trim(),
-              notes: `${config.bookingNote} (${market.toUpperCase()}). ${config.questions.map((q) => a[q.key]).filter(Boolean).join(" · ")}`,
-            })}
-          />
+          <BookingFrame eventId={eventId.current} src={calendarUrl} />
         </div>
+        {/* The embedded calendar can fail in a browser signed in to Leadey
+            (a sign-in redirect loop inside the frame), so always offer the
+            same calendar in its own tab. */}
+        <p className="mt-3 text-center text-[13.5px] text-steel-600">
+          Calendar not loading?{" "}
+          <a href={calendarUrl} target="_blank" rel="noopener noreferrer" className="font-medium text-navy-900 underline underline-offset-4">
+            Open it in a new tab
+          </a>
+        </p>
       </div>
     );
   }
