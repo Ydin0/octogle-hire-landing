@@ -8,6 +8,8 @@ const LEADPIPE_SRC =
   "https://leadpipe.aws53.cloud/p/ae6e8671-549b-4d7b-9445-3b01ce023379.js";
 const CLARITY_ID = "yi3brud3l6";
 const GOOGLE_ADS_ID = "AW-18440423872";
+// GA4 property 528596280, the same one octoglehire.com reports into.
+const GA4_ID = "G-XN7RNYYEXN";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://try.octoglehire.com"),
@@ -48,7 +50,8 @@ export default function RootLayout({
         {/* Google tag (Google Ads). Plain <script> tags, not next/script:
             Google's tag detection reads the initial HTML, and afterInteractive
             injects after hydration, so it would report "no Google tag found".
-            Config only here; the lead conversion fires in Funnel.tsx. */}
+            Config only here; the lead conversion fires in Funnel.tsx. GA4 shares
+            the same tag. */}
         <script
           async
           src={`https://www.googletagmanager.com/gtag/js?id=${GOOGLE_ADS_ID}`}
@@ -56,7 +59,7 @@ export default function RootLayout({
         <script
           id="gtag-init"
           dangerouslySetInnerHTML={{
-            __html: `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${GOOGLE_ADS_ID}');`,
+            __html: `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${GOOGLE_ADS_ID}');gtag('config','${GA4_ID}');`,
           }}
         />
 
