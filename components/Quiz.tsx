@@ -28,9 +28,19 @@ export type QuizConfig = {
   eyebrow: string;
   headline: string;
   sub: string;
-  questions: { key: string; q: string; options: string[] }[];
+  questions: {
+    key: string;
+    q: string;
+    options?: string[];
+    /** A typed number instead of one-tap options. */
+    input?: { prefix?: (market: Market) => string; suffix?: string; placeholder: string; help?: string; max?: number };
+  }[];
   lead: { service: string; demand_type: string; role: string; location: string };
-  result: (market: Market, first: string) => { title: string; points: string[] };
+  result: (
+    market: Market,
+    first: string,
+    answers: Record<string, string>,
+  ) => { title: string; sub?: string; breakdown?: string; points: string[]; footnote?: string };
   bookingNote: string;
   /** Asked after the contact step, so the lead is already captured (Dan, 3 Dec 2026). */
   finalQuestion?: { key: string; q: string; options: (market: Market) => string[] };
@@ -169,13 +179,17 @@ export default function Quiz({ config, onDone }: { config: QuizConfig; onDone?: 
 
   if (done && market) {
     const first = f.name.trim().split(/\s+/)[0] ?? "";
-    const r = config.result(market, first);
+    const r = config.result(market, first, a);
     return (
       <div>
         <p className="eyebrow text-[11px] text-sky-600">Your result</p>
         <h2 className="mt-2 font-display text-[clamp(1.6rem,4.4vw,2.3rem)] font-semibold leading-tight text-navy-900">
           {r.title}
         </h2>
+        {r.sub && <p className="mt-3 text-[16px] leading-relaxed text-steel-700">{r.sub}</p>}
+        {r.breakdown && (
+          <p className="mt-4 rounded-2xl bg-ice-100/70 px-4 py-3 font-mono text-[13.5px] leading-relaxed text-navy-900">{r.breakdown}</p>
+        )}
         <ul className="mt-5 space-y-2.5">
           {r.points.map((p) => (
             <li key={p} className="flex gap-2.5 text-[15.5px] text-steel-700">
@@ -186,6 +200,7 @@ export default function Quiz({ config, onDone }: { config: QuizConfig; onDone?: 
             </li>
           ))}
         </ul>
+        {r.footnote && <p className="mt-4 text-[12.5px] leading-relaxed text-steel-500">{r.footnote}</p>}
         <p className="mt-7 font-display text-[18px] font-semibold text-navy-900">
           Last step: pick a time with Connor{first ? `, ${first}` : ""}.
         </p>
@@ -246,14 +261,24 @@ export default function Quiz({ config, onDone }: { config: QuizConfig; onDone?: 
       {step >= 1 && step < contactStep && (
         <div className="mt-6" key={step}>
           <h2 className="font-display text-[22px] font-semibold text-navy-900">{config.questions[step - 1].q}</h2>
-          <div className="mt-4 space-y-3">
-            {config.questions[step - 1].options.map((o) => (
-              <button key={o} type="button" className={chip} onClick={() => pick(config.questions[step - 1].key, o)}>
-                <span>{o}</span>
-                {arrow}
-              </button>
-            ))}
-          </div>
+          {config.questions[step - 1].input && market ? (
+            <NumberStep
+              key={config.questions[step - 1].key}
+              spec={config.questions[step - 1].input!}
+              market={market}
+              initial={a[config.questions[step - 1].key] ?? ""}
+              onNext={(v) => pick(config.questions[step - 1].key, v)}
+            />
+          ) : (
+            <div className="mt-4 space-y-3">
+              {(config.questions[step - 1].options ?? []).map((o) => (
+                <button key={o} type="button" className={chip} onClick={() => pick(config.questions[step - 1].key, o)}>
+                  <span>{o}</span>
+                  {arrow}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -327,5 +352,54 @@ export default function Quiz({ config, onDone }: { config: QuizConfig; onDone?: 
         </div>
       )}
     </div>
+  );
+}
+
+// A typed number step (deal value, close rate). Digits only; Next is enabled
+// once there is a number in range.
+function NumberStep({
+  spec,
+  market,
+  initial,
+  onNext,
+}: {
+  spec: NonNullable<QuizConfig["questions"][number]["input"]>;
+  market: Market;
+  initial: string;
+  onNext: (value: string) => void;
+}) {
+  const [v, setV] = useState(initial);
+  const n = Number(v);
+  const ok = v !== "" && Number.isFinite(n) && n > 0 && (!spec.max || n <= spec.max);
+  const prefix = spec.prefix?.(market);
+  return (
+    <form
+      className="mt-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (ok) onNext(String(n));
+      }}
+    >
+      <div className="flex items-center gap-2 rounded-2xl border border-[var(--border-default)] bg-ice-100/40 px-4 focus-within:border-sky-500 focus-within:bg-white focus-within:shadow-glow">
+        {prefix && <span className="font-display text-[20px] font-semibold text-steel-500">{prefix}</span>}
+        <input
+          autoFocus
+          inputMode="decimal"
+          value={v}
+          onChange={(e) => setV(e.target.value.replace(/[^\d.]/g, ""))}
+          placeholder={spec.placeholder}
+          className="min-w-0 flex-1 bg-transparent py-4 font-display text-[22px] font-semibold text-navy-900 outline-none placeholder:text-[var(--text-faint)]"
+        />
+        {spec.suffix && <span className="font-display text-[20px] font-semibold text-steel-500">{spec.suffix}</span>}
+      </div>
+      {spec.help && <p className="mt-2 text-[13px] text-steel-500">{spec.help}</p>}
+      <button
+        type="submit"
+        disabled={!ok}
+        className="mt-4 w-full rounded-2xl bg-navy-900 px-6 py-4 font-display text-[17px] font-medium text-white shadow-cta transition hover:bg-navy-800 disabled:opacity-40"
+      >
+        Next
+      </button>
+    </form>
   );
 }
