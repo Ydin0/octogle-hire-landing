@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   BookingFrame,
   ErrorLine,
@@ -32,6 +32,10 @@ export type QuizConfig = {
   lead: { service: string; demand_type: string; role: string; location: string };
   result: (market: Market, first: string) => { title: string; points: string[] };
   bookingNote: string;
+  /** Asked after the contact step, so the lead is already captured (Dan, 3 Dec 2026). */
+  finalQuestion?: { key: string; q: string; options: (market: Market) => string[] };
+  /** Shown under the calendar on the result screen. */
+  showcase?: (market: Market) => ReactNode;
 };
 
 const MARKETS: { m: Market; label: string; flag: string }[] = [
@@ -49,9 +53,11 @@ export default function Quiz({ config }: { config: QuizConfig }) {
   const [done, setDone] = useState(false);
   const eventId = useRef("lead_" + crypto.randomUUID());
   const started = useRef(false);
+  const leadPayload = useRef<Record<string, unknown>>({});
 
-  const total = config.questions.length + 2; // market + questions + contact
   const contactStep = config.questions.length + 1;
+  const finalStep = contactStep + 1;
+  const total = config.questions.length + 2 + (config.finalQuestion ? 1 : 0); // market + questions + contact (+ final)
   const freeEmail = emailOk(f.email) && isFreeEmail(f.email);
 
   // ?preview=thanks&market=us shows the result screen without sending a lead.
@@ -95,7 +101,7 @@ export default function Quiz({ config }: { config: QuizConfig }) {
     trackGoogleAdsLead(eventId.current);
 
     // status "partial" is the step at which /api/lead sends the CAPI Lead.
-    await sendLead({
+    const payload = {
       name: f.name.trim(),
       email: f.email.trim(),
       email_type: isFreeEmail(f.email) ? "free" : "work",
@@ -115,8 +121,30 @@ export default function Quiz({ config }: { config: QuizConfig }) {
       event_id: eventId.current,
       hero_variant: `quiz|${config.kind}|${market}`,
       ...readAttribution(),
-    });
+    };
+    leadPayload.current = payload;
+    await sendLead(payload);
     setSubmitting(false);
+    if (config.finalQuestion) {
+      setStep(finalStep);
+      return;
+    }
+    setDone(true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  // The final question updates the same lead (same email) with one more field.
+  const pickFinal = (value: string) => {
+    if (!config.finalQuestion) return;
+    const fq = config.finalQuestion;
+    setA((prev) => ({ ...prev, [fq.key]: value }));
+    void sendLead({
+      ...leadPayload.current,
+      [fq.key]: value,
+      status: "complete",
+      captured_step: finalStep,
+      note: `${String(leadPayload.current.note ?? "")}; ${fq.q} ${value}`,
+    });
     setDone(true);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -164,6 +192,7 @@ export default function Quiz({ config }: { config: QuizConfig }) {
             })}
           />
         </div>
+        {config.showcase?.(market)}
       </div>
     );
   }
@@ -172,7 +201,7 @@ export default function Quiz({ config }: { config: QuizConfig }) {
     <div>
       {/* Progress */}
       <div className="flex items-center gap-3">
-        {step > 0 && (
+        {step > 0 && step !== finalStep && (
           <button
             type="button"
             onClick={() => setStep((s) => s - 1)}
@@ -272,6 +301,21 @@ export default function Quiz({ config }: { config: QuizConfig }) {
               No spam. By continuing you agree to our{" "}
               <a href="https://www.octoglehire.com/privacy" className="underline underline-offset-2">privacy policy</a>.
             </p>
+          </div>
+        </div>
+      )}
+
+      {config.finalQuestion && step === finalStep && market && (
+        <div className="mt-6">
+          <p className="eyebrow text-[11px] text-sky-600">Thanks{f.name.trim() ? `, ${f.name.trim().split(/\s+/)[0]}` : ""}. One last question</p>
+          <h2 className="mt-2 font-display text-[22px] font-semibold text-navy-900">{config.finalQuestion.q}</h2>
+          <div className="mt-4 space-y-3">
+            {config.finalQuestion.options(market).map((o) => (
+              <button key={o} type="button" className={chip} onClick={() => pickFinal(o)}>
+                <span>{o}</span>
+                {arrow}
+              </button>
+            ))}
           </div>
         </div>
       )}
