@@ -43,15 +43,21 @@ const MARKETS: { m: Market; label: string; flag: string }[] = [
   { m: "us", label: "United States", flag: "🇺🇸" },
 ];
 
-export default function Quiz({ config }: { config: QuizConfig }) {
+export default function Quiz({ config, onDone }: { config: QuizConfig; onDone?: (market: Market) => void }) {
   const [market, setMarket] = useState<Market | null>(null);
   const [step, setStep] = useState(0); // 0 = market, 1..n = questions, n+1 = contact
   const [a, setA] = useState<Record<string, string>>({});
   const [f, setF] = useState({ name: "", email: "", phone: "", company: "", dialCc: "GB" });
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [done, setDone] = useState(false);
+  const [done, setDoneState] = useState(false);
   const eventId = useRef("lead_" + crypto.randomUUID());
+  const marketRef = useRef<Market | null>(null);
+  marketRef.current = market;
+  const setDone = (v: boolean) => {
+    setDoneState(v);
+    if (v && marketRef.current) onDone?.(marketRef.current);
+  };
   const started = useRef(false);
   const leadPayload = useRef<Record<string, unknown>>({});
 
@@ -64,7 +70,9 @@ export default function Quiz({ config }: { config: QuizConfig }) {
   useEffect(() => {
     const q = new URLSearchParams(location.search);
     if (q.get("preview") === "thanks") {
-      setMarket(q.get("market") === "us" ? "us" : "uk");
+      const m = q.get("market") === "us" ? "us" : "uk";
+      marketRef.current = m;
+      setMarket(m);
       setDone(true);
     }
   }, []);
@@ -192,7 +200,6 @@ export default function Quiz({ config }: { config: QuizConfig }) {
             })}
           />
         </div>
-        {config.showcase?.(market)}
       </div>
     );
   }
