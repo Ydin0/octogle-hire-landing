@@ -70,6 +70,12 @@ const config: QuizConfig = {
     const est = SDR_MEETINGS * (Math.min(100, Number(a.close_rate) || 0) / 100) * (Number(a.deal_value) || 0);
     return est > 0 ? { sdr_revenue_estimate: `${money(est, market)} a month` } : {};
   },
+  // Worth a sales call: a work email, and the SDR would pay for itself on
+  // their own numbers (estimated monthly revenue at least the monthly price).
+  qualifies: (market, a, workEmail) => {
+    const est = SDR_MEETINGS * (Math.min(100, Number(a.close_rate) || 0) / 100) * (Number(a.deal_value) || 0);
+    return workEmail && est >= PRICE[market];
+  },
 };
 
 export default function SdrQuiz() {

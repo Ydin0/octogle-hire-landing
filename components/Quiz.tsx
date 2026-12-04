@@ -12,6 +12,7 @@ import {
   setAdvancedMatching,
   track,
   trackGoogleAdsLead,
+  trackStep,
 } from "@/components/Funnel";
 import { DIAL_CODES, PRIORITY_ISO2, composePhone } from "@/lib/dial-codes";
 
@@ -48,6 +49,12 @@ export type QuizConfig = {
   finalQuestion?: { key: string; q: string; options: (market: Market) => string[] };
   /** Shown under the calendar on the result screen. */
   showcase?: (market: Market) => ReactNode;
+  /**
+   * A buyer worth a sales call, judged at the contact step. When true, a
+   * QualifiedLead event fires alongside Lead; that is the event the ads
+   * optimise on, so weak leads stop teaching Meta what to find.
+   */
+  qualifies?: (market: Market, answers: Record<string, string>, workEmail: boolean) => boolean;
 };
 
 const MARKETS: { m: Market; label: string; flag: string }[] = [
@@ -78,16 +85,41 @@ export default function Quiz({ config, onDone }: { config: QuizConfig; onDone?: 
   const total = config.questions.length + 2 + (config.finalQuestion ? 1 : 0); // market + questions + contact (+ final)
   const freeEmail = emailOk(f.email) && isFreeEmail(f.email);
 
+  const preview = useRef(false);
+
   // ?preview=thanks&market=us shows the result screen without sending a lead.
   useEffect(() => {
     const q = new URLSearchParams(location.search);
     if (q.get("preview") === "thanks") {
       const m = q.get("market") === "us" ? "us" : "uk";
+      preview.current = true;
       marketRef.current = m;
       setMarket(m);
       setDone(true);
     }
   }, []);
+
+  // Step events carry the funnel and market, so the 4 funnels (developers /
+  // sdrs x UK / US) read separately. Screens are numbered as the progress bar
+  // shows them: 1 = UK or US, 2.. = questions, then contact, then budget.
+  const ev = (
+    name: Parameters<typeof trackStep>[0],
+    extra: Record<string, string | number | undefined> = {},
+    onceKey?: string,
+  ) => {
+    if (preview.current) return;
+    trackStep(name, { funnel: config.kind, market: marketRef.current ?? undefined, ...extra }, onceKey);
+  };
+
+  useEffect(() => {
+    if (step === contactStep) ev("ContactView", { step: contactStep + 1 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step]);
+
+  useEffect(() => {
+    if (done && market) ev("ResultView");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [done, market]);
 
   const begin = () => {
     if (started.current) return;
@@ -97,20 +129,33 @@ export default function Quiz({ config, onDone }: { config: QuizConfig; onDone?: 
 
   const pickMarket = (m: Market) => {
     begin();
+    marketRef.current = m;
+    ev("QuizStart");
+    ev("QuizStep", { step: 1, question: "market", answer: m }, "QuizStep:1");
     setMarket(m);
     setF((prev) => ({ ...prev, dialCc: m === "us" ? "US" : "GB" }));
     setStep(1);
   };
 
   const pick = (key: string, value: string) => {
+    const i = config.questions.findIndex((q) => q.key === key);
+    const q = config.questions[i];
+    // One-tap answers go with the event; typed numbers (deal value, close
+    // rate) stay in the CRM only.
+    ev("QuizStep", { step: i + 2, question: key, answer: q?.options ? value : undefined }, `QuizStep:${i + 2}`);
     setA((prev) => ({ ...prev, [key]: value }));
     setStep((s) => s + 1);
   };
 
+  const fail = (field: string, message: string) => {
+    ev("ContactError", { field }, `ContactError:${field}`);
+    setError(message);
+  };
+
   const submit = async () => {
-    if (f.name.trim().length < 2) return setError("Add your name.");
-    if (!emailOk(f.email)) return setError("Add a valid email.");
-    if (f.phone.replace(/\D/g, "").length < 6) return setError("Add your mobile so Connor can reach you.");
+    if (f.name.trim().length < 2) return fail("name", "Add your name.");
+    if (!emailOk(f.email)) return fail("email", "Add a valid email.");
+    if (f.phone.replace(/\D/g, "").length < 6) return fail("phone", "Add your mobile so Connor can reach you.");
     setError("");
     setSubmitting(true);
     const phone = composePhone(f.dialCc, f.phone);
@@ -119,6 +164,8 @@ export default function Quiz({ config, onDone }: { config: QuizConfig; onDone?: 
     setAdvancedMatching({ name: f.name, email: f.email, phone });
     track("Lead", { content_category: config.kind, content_name: `quiz_${market}` }, { eventID: eventId.current });
     trackGoogleAdsLead(eventId.current);
+    const workEmail = !isFreeEmail(f.email);
+    if (market && config.qualifies?.(market, a, workEmail)) ev("QualifiedLead", { email_type: "work" });
 
     // status "partial" is the step at which /api/lead sends the CAPI Lead.
     const payload = {
@@ -158,6 +205,7 @@ export default function Quiz({ config, onDone }: { config: QuizConfig; onDone?: 
   const pickFinal = (value: string) => {
     if (!config.finalQuestion) return;
     const fq = config.finalQuestion;
+    ev("BudgetAnswered", { step: finalStep + 1, question: fq.key, answer: value });
     setA((prev) => ({ ...prev, [fq.key]: value }));
     void sendLead({
       ...leadPayload.current,
@@ -295,7 +343,7 @@ export default function Quiz({ config, onDone }: { config: QuizConfig; onDone?: 
       {step === contactStep && (
         <div className="mt-6">
           <h2 className="font-display text-[22px] font-semibold text-navy-900">Where should Connor send your result?</h2>
-          <div className="mt-4 space-y-3">
+          <div className="mt-4 space-y-3" onFocus={() => ev("ContactStart", { step: contactStep + 1 })}>
             <label className="block text-[14px] font-medium text-steel-700">
               Name
               <input className={inputCls} autoComplete="name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
