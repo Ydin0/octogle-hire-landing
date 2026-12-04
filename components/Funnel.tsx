@@ -33,6 +33,51 @@ export function track(event: string, params?: object, opts?: object) {
   if (typeof fbq === "function") fbq("track", event, params || {}, opts || {});
 }
 
+// Funnel step events, so drop-off can be read per funnel (developers / sdrs)
+// and market (uk / us). Each one goes to the Meta pixel as a custom event and
+// to GA4 under a snake_case name with the same params. A key fires once per
+// page load, so going Back and forward again doesn't inflate the counts.
+export type StepEvent =
+  | "QuizFunnelStart"
+  | "QuizStep"
+  | "ContactView"
+  | "ContactStart"
+  | "ContactError"
+  | "QualifiedLead"
+  | "BudgetAnswered"
+  | "ResultView";
+
+const GA4_NAMES: Record<StepEvent, string> = {
+  QuizFunnelStart: "quiz_funnel_start",
+  QuizStep: "quiz_step",
+  ContactView: "contact_view",
+  ContactStart: "contact_start",
+  ContactError: "contact_error",
+  QualifiedLead: "qualified_lead",
+  BudgetAnswered: "budget_answered",
+  ResultView: "result_view",
+};
+
+const sentSteps = new Set<string>();
+
+export function trackStep(
+  event: StepEvent,
+  params: Record<string, string | number | undefined>,
+  onceKey: string = event,
+) {
+  if (sentSteps.has(onceKey)) return;
+  sentSteps.add(onceKey);
+  const clean: Record<string, string | number> = {};
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "") clean[k] = v;
+  try {
+    const w = window as unknown as { fbq?: Fbq; gtag?: Gtag };
+    if (typeof w.fbq === "function") w.fbq("trackCustom", event, clean);
+    if (typeof w.gtag === "function") w.gtag("event", GA4_NAMES[event], clean);
+  } catch {
+    // Analytics must never break the funnel.
+  }
+}
+
 /**
  * Re-init the pixel with Advanced Matching so Meta can match the Lead to a
  * person (email, phone, name). fbevents.js hashes these client-side; they must
