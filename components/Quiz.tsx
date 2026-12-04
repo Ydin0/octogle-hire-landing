@@ -130,7 +130,7 @@ export default function Quiz({ config, onDone }: { config: QuizConfig; onDone?: 
   const pickMarket = (m: Market) => {
     begin();
     marketRef.current = m;
-    ev("QuizStart");
+    ev("QuizFunnelStart");
     ev("QuizStep", { step: 1, question: "market", answer: m }, "QuizStep:1");
     setMarket(m);
     setF((prev) => ({ ...prev, dialCc: m === "us" ? "US" : "GB" }));

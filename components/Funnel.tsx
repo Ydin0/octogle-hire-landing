@@ -38,7 +38,7 @@ export function track(event: string, params?: object, opts?: object) {
 // to GA4 under a snake_case name with the same params. A key fires once per
 // page load, so going Back and forward again doesn't inflate the counts.
 export type StepEvent =
-  | "QuizStart"
+  | "QuizFunnelStart"
   | "QuizStep"
   | "ContactView"
   | "ContactStart"
@@ -48,7 +48,7 @@ export type StepEvent =
   | "ResultView";
 
 const GA4_NAMES: Record<StepEvent, string> = {
-  QuizStart: "quiz_start",
+  QuizFunnelStart: "quiz_funnel_start",
   QuizStep: "quiz_step",
   ContactView: "contact_view",
   ContactStart: "contact_start",
