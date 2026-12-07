@@ -83,7 +83,7 @@ export default function SdrQuiz() {
   return (
     <QuizPage
       config={config}
-      proof={["2M+ cold calls made by our reps", "Our SDRs average 20+ booked meetings a month", "Rolling monthly, no recruiter fee"]}
+      proof={["2M+ cold calls across our agencies and businesses", "Our SDRs average 20+ booked meetings a month", "Rolling monthly, no recruiter fee"]}
     />
   );
 }
