@@ -3,7 +3,7 @@ import DeveloperQuiz from "@/components/DeveloperQuiz";
 
 export const metadata: Metadata = {
   title: "Find your AI engineer | Octogle Hire",
-  description: "A 60-second quiz. AI engineers building with Claude Code, full time. Three engineer profiles within 48 hours.",
+  description: "Get a free line-by-line plan to build your app with one full-time AI engineer. No minimum term.",
   robots: { index: false, follow: false },
 };
 
