@@ -9,6 +9,10 @@ import type { QuizConfig } from "@/components/Quiz";
 // No price in this funnel (Dan, 3 Dec 2026): pricing is for the call.
 // Budget is asked after the contact step, so the lead is captured first
 // (Dan, 3 Dec 2026; replaces "never ask budget" for this quiz only).
+// The offer is a free line-by-line build plan, walked through on the call;
+// it matches the Timeliner ads' "line by line breakdown" and "we'll show you
+// how" (Dan, 7 Dec 2026). "No minimum term, month to month" approved the same
+// day. Pricing stays off the page.
 
 // Products our engineers have built, with the numbers Dan gave on 3 Dec 2026
 // (revenue toned down by Dan the same day: Leadey $100k+, Beekey $75k+).
@@ -140,12 +144,16 @@ function Showcase({ market }: { market: "uk" | "us" }) {
 
 const config: QuizConfig = {
   kind: "developers",
-  eyebrow: "60-second quiz",
-  headline: "Find the AI engineer your product needs.",
-  sub: "A few quick taps. Then see three engineer profiles within 48 hours. For companies already building. Not a job board.",
+  eyebrow: "Free build plan",
+  headline: "Get a line-by-line plan to build your app.",
+  sub: "Starting fresh, or stuck with an app you built with AI? Answer a few taps and we'll map out what it takes, how long, and what it costs.",
   questions: [
     { key: "build", q: "What are you building?", options: ["A SaaS product", "An AI feature or agent", "An internal tool", "Something else"] },
-    { key: "build_stage", q: "Where is it at?", options: ["Just an idea", "Building the first version", "Live with users", "Scaling"] },
+    {
+      key: "build_stage",
+      q: "Where is it at?",
+      options: ["Just an idea", "Building the first version", "Built it with AI tools, now stuck", "Live with users", "Scaling"],
+    },
     { key: "build_plan", q: "How do you plan to build it?", options: ["Build it myself", "Hire developers", "Use a software agency", "Not decided yet"] },
     { key: "quote_status", q: "Have you spoken to any software companies?", options: ["Yes, and I have a price", "Yes, still talking", "Not yet"] },
     { key: "timeline", q: "When do you want to start?", options: ["Now", "This month", "Next quarter", "Just exploring"] },
@@ -160,11 +168,12 @@ const config: QuizConfig = {
     },
   },
   result: () => ({
-    title: "Good news: we can match you.",
+    title: "Good news: we can build this.",
+    sub: "Book your call below and Connor will walk you through your plan.",
     points: [
-      "AI engineers building with Claude Code, full time.",
-      "No placement fee.",
+      "Your line-by-line plan: what we'd build or fix first, how long it takes, and what it costs.",
       "Three engineer profiles within 48 hours of the call.",
+      "No minimum term. Month to month, no placement fee.",
     ],
   }),
   bookingNote: "Developer quiz",
@@ -174,11 +183,31 @@ const config: QuizConfig = {
   qualifies: (_m, a, workEmail) => workEmail && a.build_stage !== "Just an idea" && a.timeline !== "Just exploring",
 };
 
+// The ticker shows how far under the quote each product was built, as a
+// percentage so it reads the same before the visitor picks UK or US. It takes
+// the lower of the two markets, so it never says more than the result page.
+const pctUnder = (w: Work) =>
+  Math.min(...(["us", "uk"] as const).map((m) => Math.floor((1 - w.built[m] / w.quoted[m]) * 100)));
+
+const TICKER = [
+  ...CASES.map((w) => ({
+    name: w.name,
+    stat: `${pctUnder(w)}% under the quote · ${w.stats[0].n} ${w.stats[0].l}`,
+  })),
+  ...["Scylla", "The Care App", "Hyrra"].map((name) => ({ name, stat: "Built by our engineers" })),
+];
+
 export default function DeveloperQuiz() {
   return (
     <QuizPage
       config={config}
-      proof={["AI engineers building with Claude Code", "Three engineer profiles within 48 hours", "No placement fee"]}
+      ticker={TICKER}
+      proof={[
+        "Full-time AI engineers building in Claude Code",
+        "Three engineer profiles within 48 hours",
+        "No minimum term, month to month",
+        "No placement fee",
+      ]}
     />
   );
 }

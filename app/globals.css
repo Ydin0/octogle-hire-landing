@@ -70,8 +70,20 @@ body {
 .overlay-in { animation: overlay-in 0.18s ease-out both; }
 .sheet-in { animation: sheet-in 0.24s cubic-bezier(0.16, 1, 0.3, 1) both; }
 
+/* Case-study ticker on the quiz pages: the list is rendered twice and slides
+   left by one copy, so it loops without a jump. Pauses on hover. */
+@keyframes ticker {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.ticker-track { animation: ticker 45s linear infinite; }
+.ticker:hover .ticker-track { animation-play-state: paused; }
+
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; scroll-behavior: auto !important; }
+  /* No motion: let people swipe through the cases instead. */
+  .ticker { overflow-x: auto; scrollbar-width: none; }
+  .ticker::-webkit-scrollbar { display: none; }
 }
 
 /* How it works: plays once when scrolled into view (.hiw-on). */

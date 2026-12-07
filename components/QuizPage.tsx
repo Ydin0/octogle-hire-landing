@@ -3,11 +3,34 @@
 import { useState } from "react";
 import Quiz, { type Market, type QuizConfig } from "@/components/Quiz";
 
-// Page shell for the quiz funnels: centred logo, a short promise, the quiz
-// card, three proof lines and Connor. Narrow while the quiz runs; once the
-// result shows, the page widens so the calendar and the case studies get room
-// on desktop.
-export default function QuizPage({ config, proof }: { config: QuizConfig; proof: string[] }) {
+export type TickerItem = { name: string; stat: string };
+
+// A slow, looping strip of products our engineers built, so the proof is on
+// screen from the first second to the calendar (Dan, 7 Dec 2026).
+function CaseTicker({ items }: { items: TickerItem[] }) {
+  const row = (copy: number) =>
+    items.map((it) => (
+      <li key={`${copy}-${it.name}`} aria-hidden={copy > 0} className="flex shrink-0 items-center gap-2 whitespace-nowrap px-5 text-[13.5px]">
+        <span className="font-semibold text-navy-900">{it.name}</span>
+        <span className="text-steel-600">{it.stat}</span>
+        <span aria-hidden className="ml-5 h-1 w-1 rounded-full bg-sky-500/60" />
+      </li>
+    ));
+  return (
+    <div className="ticker overflow-hidden border-y border-[var(--border-subtle)] bg-white/70 py-2.5" aria-label="Products built by our engineers">
+      <ul className="ticker-track flex w-max">
+        {row(0)}
+        {row(1)}
+      </ul>
+    </div>
+  );
+}
+
+// Page shell for the quiz funnels: centred logo, an optional case-study
+// ticker, a short promise, the quiz card, proof lines and Connor. Narrow while
+// the quiz runs; once the result shows, the page widens so the calendar and
+// the case studies get room on desktop.
+export default function QuizPage({ config, proof, ticker }: { config: QuizConfig; proof: string[]; ticker?: TickerItem[] }) {
   const [doneMarket, setDoneMarket] = useState<Market | null>(null);
   const done = doneMarket !== null;
 
@@ -17,6 +40,11 @@ export default function QuizPage({ config, proof }: { config: QuizConfig; proof:
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/octogle-logo.svg" alt="Octogle Hire" width={150} height={35} className="h-[32px] w-auto md:h-[38px]" />
       </header>
+      {ticker && ticker.length > 0 && (
+        <div className="mt-4">
+          <CaseTicker items={ticker} />
+        </div>
+      )}
 
       <main className={`mx-auto px-5 pb-14 pt-6 text-center sm:px-6 ${done ? "max-w-[52rem]" : "max-w-[34rem]"}`}>
         {!done && (

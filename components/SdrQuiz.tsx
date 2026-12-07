@@ -19,8 +19,9 @@ const money = (n: number, m: Market) =>
 const config: QuizConfig = {
   kind: "sdrs",
   eyebrow: "60-second calculator",
-  headline: "How much could one SDR add to your sales?",
-  sub: "Answer a few quick questions. See what a trained SDR booking your meetings would be worth to you.",
+  // Repeats the Founder Calls ad hook (Dan, 7 Dec 2026).
+  headline: "Still booking your own sales meetings?",
+  sub: "Answer a few quick questions and see what one trained SDR, booking them for you, would add to your sales.",
   questions: [
     { key: "what_you_sell", q: "What do you sell?", options: ["An agency service", "Software", "A professional service", "Something else"] },
     { key: "who_books_now", q: "Who books your sales meetings now?", options: ["Me / the founder", "My sales team", "An agency", "Nobody yet"] },
