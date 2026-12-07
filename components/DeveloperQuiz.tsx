@@ -169,6 +169,9 @@ const config: QuizConfig = {
   }),
   bookingNote: "Developer quiz",
   showcase: (market) => <Showcase market={market} />,
+  // Worth a sales call: a work email, past the idea stage, and not just
+  // exploring. Budget is asked after the contact step, so it isn't used here.
+  qualifies: (_m, a, workEmail) => workEmail && a.build_stage !== "Just an idea" && a.timeline !== "Just exploring",
 };
 
 export default function DeveloperQuiz() {
