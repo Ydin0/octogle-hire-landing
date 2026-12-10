@@ -80,10 +80,10 @@ body {
 .ticker:hover .ticker-track { animation-play-state: paused; }
 
 @media (prefers-reduced-motion: reduce) {
-  * { animation: none !important; scroll-behavior: auto !important; }
-  /* No motion: let people swipe through the cases instead. */
-  .ticker { overflow-x: auto; scrollbar-width: none; }
-  .ticker::-webkit-scrollbar { display: none; }
+  *:not(.ticker-track) { animation: none !important; scroll-behavior: auto !important; }
+  /* Reduced motion: the case ticker still moves (Dan, 11 Dec 2026), but at a
+     third of the speed. */
+  .ticker-track { animation: ticker 135s linear infinite !important; }
 }
 
 /* How it works: plays once when scrolled into view (.hiw-on). */
@@ -145,3 +145,10 @@ body {
   100% { transform: none; opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) { .calc-pop { animation: none; } }
+
+/* Quiz testimonial: a short fade each time it changes step. */
+@keyframes testimonial-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.testimonial-in { animation: testimonial-in 0.35s ease-out both; }
