@@ -1,6 +1,6 @@
 "use client";
 
-import QuizPage from "@/components/QuizPage";
+import QuizPage, { type QuizTestimonial } from "@/components/QuizPage";
 import type { QuizConfig } from "@/components/Quiz";
 
 // Developer quiz. Claims are the verified ones only (story-ad-copy config):
@@ -142,11 +142,32 @@ function Showcase({ market }: { market: "uk" | "us" }) {
   );
 }
 
+// Real client quotes, as published on octoglehire.com. Connor's and Dan's own
+// reviews are left out (team members), as on the main site.
+const TESTIMONIALS: QuizTestimonial[] = [
+  {
+    quote: "Our initial budget for a developer in the UK was £75,000. OctogleHire placed an equally skilled engineer for just £38,000, saving us nearly half without compromising on quality.",
+    name: "Eduardo Middleton",
+    role: "Founder",
+    company: "1VA",
+    avatar: "/people/eduardo.png",
+  },
+  {
+    quote: "We were about to commit to three senior frontend engineers at London rates. OctogleHire matched us with equally talented engineers in under a week, and we're saving over £200k a year.",
+    name: "Ricardo Machado",
+    role: "CEO",
+    company: "Beekey",
+    avatar: "/people/ricardo.jpg",
+  },
+];
+
 const config: QuizConfig = {
   kind: "developers",
-  eyebrow: "Free build plan",
-  headline: "Get a line-by-line plan to build your app.",
-  sub: "Starting fresh, or stuck with an app you built with AI? Answer a few taps and we'll map out what it takes, how long, and what it costs.",
+  // Offer reworded by Dan, 11 Dec 2026: access to Claude Code engineers now.
+  // "Now" is backed by the verified "three engineer profiles within 48 hours".
+  eyebrow: "AI engineers, available now",
+  headline: "Get access to AI engineers who build in Claude Code.",
+  sub: "Full-time engineers on your product. Answer a few quick taps and see three engineer profiles within 48 hours. No placement fee, month to month.",
   questions: [
     { key: "build", q: "What are you building?", options: ["A SaaS product", "An AI feature or agent", "An internal tool", "Something else"] },
     {
@@ -201,6 +222,7 @@ export default function DeveloperQuiz() {
   return (
     <QuizPage
       config={config}
+      testimonials={TESTIMONIALS}
       ticker={TICKER}
       proof={[
         "Full-time AI engineers building in Claude Code",

@@ -62,9 +62,21 @@ const MARKETS: { m: Market; label: string; flag: string }[] = [
   { m: "us", label: "United States", flag: "🇺🇸" },
 ];
 
-export default function Quiz({ config, onDone }: { config: QuizConfig; onDone?: (market: Market) => void }) {
+export default function Quiz({
+  config,
+  onDone,
+  onStep,
+}: {
+  config: QuizConfig;
+  onDone?: (market: Market) => void;
+  onStep?: (step: number) => void;
+}) {
   const [market, setMarket] = useState<Market | null>(null);
   const [step, setStep] = useState(0); // 0 = market, 1..n = questions, n+1 = contact
+  useEffect(() => {
+    onStep?.(step);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step]);
   const [a, setA] = useState<Record<string, string>>({});
   const [f, setF] = useState({ name: "", email: "", phone: "", company: "", dialCc: "GB" });
   const [error, setError] = useState("");

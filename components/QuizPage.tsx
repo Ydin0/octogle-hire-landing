@@ -30,7 +30,39 @@ function CaseTicker({ items }: { items: TickerItem[] }) {
 // ticker, a short promise, the quiz card, proof lines and Connor. Narrow while
 // the quiz runs; once the result shows, the page widens so the calendar and
 // the case studies get room on desktop.
-export default function QuizPage({ config, proof, ticker }: { config: QuizConfig; proof: string[]; ticker?: TickerItem[] }) {
+export type QuizTestimonial = { quote: string; name: string; role: string; company: string; avatar: string };
+
+// One real client quote, switched at every quiz step (Dan, 11 Dec 2026).
+function Testimonial({ t }: { t: QuizTestimonial }) {
+  return (
+    <figure key={t.name} className="testimonial-in mt-8 rounded-2xl border border-[var(--border-default)] bg-white/80 p-5 text-left shadow-sm">
+      <blockquote className="text-[15px] leading-relaxed text-navy-900">&ldquo;{t.quote}&rdquo;</blockquote>
+      <figcaption className="mt-4 flex items-center gap-3">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={t.avatar} alt={t.name} width={40} height={40} className="h-10 w-10 rounded-full object-cover" />
+        <span className="text-[13.5px] leading-tight">
+          <span className="block font-semibold text-navy-900">{t.name}</span>
+          <span className="text-steel-600">
+            {t.role}, {t.company}
+          </span>
+        </span>
+      </figcaption>
+    </figure>
+  );
+}
+
+export default function QuizPage({
+  config,
+  proof,
+  ticker,
+  testimonials,
+}: {
+  config: QuizConfig;
+  proof: string[];
+  ticker?: TickerItem[];
+  testimonials?: QuizTestimonial[];
+}) {
+  const [step, setStep] = useState(0);
   const [doneMarket, setDoneMarket] = useState<Market | null>(null);
   const done = doneMarket !== null;
 
@@ -58,7 +90,7 @@ export default function QuizPage({ config, proof, ticker }: { config: QuizConfig
         )}
 
         <div className="mt-7 rounded-3xl border border-[var(--border-default)] bg-white p-5 text-left shadow-cta sm:p-8">
-          <Quiz config={config} onDone={(m) => setDoneMarket(m)} />
+          <Quiz config={config} onDone={(m) => setDoneMarket(m)} onStep={setStep} />
         </div>
 
         {!done && (
@@ -74,11 +106,15 @@ export default function QuizPage({ config, proof, ticker }: { config: QuizConfig
           </ul>
         )}
 
-        <div className="mt-7 flex items-center justify-center gap-3">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/people/connor.jpg" alt="Connor" width={40} height={40} className="h-10 w-10 rounded-full object-cover" />
-          <p className="text-[13.5px] text-steel-600">Your call is with Connor at Octogle Hire.</p>
-        </div>
+        {testimonials && testimonials.length > 0 ? (
+          <Testimonial t={testimonials[step % testimonials.length]} />
+        ) : (
+          <div className="mt-7 flex items-center justify-center gap-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/people/connor.jpg" alt="Connor" width={40} height={40} className="h-10 w-10 rounded-full object-cover" />
+            <p className="text-[13.5px] text-steel-600">Your call is with Connor at Octogle Hire.</p>
+          </div>
+        )}
       </main>
 
       {done && config.showcase && <div className="text-left">{config.showcase(doneMarket)}</div>}
