@@ -164,35 +164,6 @@ const TESTIMONIALS: QuizTestimonial[] = [
   },
 ];
 
-// Compact case cards for the desktop side column: what each product was
-// quoted elsewhere and what our engineers built it for (UK figures).
-function CaseColumn() {
-  return (
-    <div className="space-y-3">
-      <p className="eyebrow text-[11px] text-sky-600">Built by our engineers</p>
-      {CASES.map((w) => {
-        const less = Math.floor((1 - w.built.uk / w.quoted.uk) * 100);
-        return (
-          <article key={w.name} className="flex gap-4 rounded-2xl border border-[var(--border-default)] bg-white p-3 shadow-sm">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={w.img} alt="" className="h-20 w-28 shrink-0 rounded-xl object-cover object-top" loading="lazy" />
-            <div className="min-w-0">
-              <p className="font-display text-[16px] font-semibold text-navy-900">{w.name}</p>
-              <p className="mt-0.5 text-[13px] text-steel-600">
-                Quoted <span className="line-through decoration-rose-400/80">£{w.quoted.uk.toLocaleString("en-GB")}</span> · built for{" "}
-                <span className="font-semibold text-navy-900">£{w.built.uk.toLocaleString("en-GB")}</span>
-              </p>
-              <p className="mt-1 text-[12.5px] text-steel-500">
-                <span className="font-semibold text-good">{less}% less</span> · {w.stats.map((st) => `${st.nUk ?? st.n} ${st.l}`).join(" · ")}
-              </p>
-            </div>
-          </article>
-        );
-      })}
-    </div>
-  );
-}
-
 const DEFAULT_HERO: DevHero = {
   eyebrow: "AI engineers, available now",
   headline: "Get access to the best AI engineers who build in Claude Code.",
@@ -248,16 +219,11 @@ const config: QuizConfig = {
   qualifies: (_m, a, workEmail) => workEmail && a.build_stage !== "Just an idea" && a.timeline !== "Just exploring",
 };
 
-// The ticker shows how far under the quote each product was built, as a
-// percentage so it reads the same before the visitor picks UK or US. It takes
-// the lower of the two markets, so it never says more than the result page.
-const pctUnder = (w: Work) =>
-  Math.min(...(["us", "uk"] as const).map((m) => Math.floor((1 - w.built[m] / w.quoted[m]) * 100)));
-
+// The ticker names products our engineers built, with users where known.
 const TICKER = [
   ...CASES.map((w) => ({
     name: w.name,
-    stat: `${pctUnder(w)}% under the quote · ${w.stats[0].n} ${w.stats[0].l}`,
+    stat: `${w.stats[0].n} ${w.stats[0].l}`,
   })),
   ...["Scylla", "The Care App", "Hyrra"].map((name) => ({ name, stat: "Built by our engineers" })),
 ];
@@ -266,7 +232,6 @@ export default function DeveloperQuiz({ hero }: { hero?: DevHero | null }) {
   return (
     <QuizPage
       config={hero ? { ...config, ...hero } : config}
-      aside={<CaseColumn />}
       testimonials={TESTIMONIALS}
       ticker={TICKER}
       proof={[
