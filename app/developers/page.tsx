@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import DeveloperQuiz from "@/components/DeveloperQuiz";
+import { matchHero } from "@/lib/hero-variants";
 
 export const metadata: Metadata = {
-  title: "Find your AI engineer | Octogle Hire",
-  description: "Get a free line-by-line plan to build your app with one full-time AI engineer. No minimum term.",
+  title: "Get access to AI engineers | Octogle Hire",
+  description: "Get access to the best AI engineers who build in Claude Code. Three engineer profiles within 48 hours. No placement fee.",
   robots: { index: false, follow: false },
 };
 
-export default function Page() {
-  return <DeveloperQuiz />;
+export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  return <DeveloperQuiz hero={matchHero(await searchParams)} />;
 }

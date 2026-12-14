@@ -16,11 +16,12 @@ import {
 } from "@/components/Funnel";
 import { DIAL_CODES, PRIORITY_ISO2, composePhone } from "@/lib/dial-codes";
 
-// One-tap quiz funnel for Meta traffic. Question 1 is always UK or US: that
-// answer sets the currency, the dialling code and the Leadey campaign (the
-// /api/lead route sends US to Meta Lead Ads US, everything else to UK).
-// Then a few one-tap questions, then contact details (fires Lead), then the
-// result with Connor's calendar (booking fires Schedule).
+// One-tap quiz funnel for Meta traffic. UK only for now (Dan, 14 Dec 2026):
+// the market is "uk" unless the link carries ?market=us, which sets the
+// currency, the dialling code and the Leadey campaign (/api/lead sends US to
+// Meta Lead Ads US, everything else to UK). Flow: a few one-tap questions, a
+// commitment screen (the payoff, one button), the gateway form (fires Lead),
+// an optional last question, then the result with Connor's calendar.
 
 export type Market = "uk" | "us";
 
@@ -32,7 +33,7 @@ export type QuizConfig = {
   questions: {
     key: string;
     q: string;
-    options?: string[];
+    options?: string[] | ((market: Market) => string[]);
     /** A typed number instead of one-tap options. */
     input?: { prefix?: (market: Market) => string; suffix?: string; placeholder: string; help?: string; max?: number };
   }[];
@@ -47,6 +48,10 @@ export type QuizConfig = {
   extraLead?: (market: Market, answers: Record<string, string>) => Record<string, string>;
   /** Asked after the contact step, so the lead is already captured (Dan, 3 Dec 2026). */
   finalQuestion?: { key: string; q: string; options: (market: Market) => string[] };
+  /** The commitment screen between the last question and the form: no fields, one button. */
+  offer?: (market: Market, answers: Record<string, string>) => { title: string; line: string; button: string };
+  /** The gateway form's heading and button. */
+  gateway?: { heading: string; button: string };
   /** Shown under the calendar on the result screen. */
   showcase?: (market: Market) => ReactNode;
   /**
@@ -57,10 +62,8 @@ export type QuizConfig = {
   qualifies?: (market: Market, answers: Record<string, string>, workEmail: boolean) => boolean;
 };
 
-const MARKETS: { m: Market; label: string; flag: string }[] = [
-  { m: "uk", label: "United Kingdom", flag: "🇬🇧" },
-  { m: "us", label: "United States", flag: "🇺🇸" },
-];
+const optionsFor = (q: QuizConfig["questions"][number], m: Market) =>
+  typeof q.options === "function" ? q.options(m) : (q.options ?? []);
 
 export default function Quiz({
   config,
@@ -71,8 +74,9 @@ export default function Quiz({
   onDone?: (market: Market) => void;
   onStep?: (step: number) => void;
 }) {
-  const [market, setMarket] = useState<Market | null>(null);
-  const [step, setStep] = useState(0); // 0 = market, 1..n = questions, n+1 = contact
+  const [market, setMarket] = useState<Market>("uk");
+  // 0..n-1 = questions, then the commitment screen (if any), the form, the last question.
+  const [step, setStep] = useState(0);
   useEffect(() => {
     onStep?.(step);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -83,32 +87,40 @@ export default function Quiz({
   const [submitting, setSubmitting] = useState(false);
   const [done, setDoneState] = useState(false);
   const eventId = useRef("lead_" + crypto.randomUUID());
-  const marketRef = useRef<Market | null>(null);
+  const marketRef = useRef<Market>("uk");
   marketRef.current = market;
   const setDone = (v: boolean) => {
     setDoneState(v);
-    if (v && marketRef.current) onDone?.(marketRef.current);
+    if (v) onDone?.(marketRef.current);
   };
   const started = useRef(false);
   const leadPayload = useRef<Record<string, unknown>>({});
 
-  const contactStep = config.questions.length + 1;
+  const qCount = config.questions.length;
+  const offerStep = config.offer ? qCount : -1;
+  const contactStep = config.offer ? qCount + 1 : qCount;
   const finalStep = contactStep + 1;
-  const total = config.questions.length + 2 + (config.finalQuestion ? 1 : 0); // market + questions + contact (+ final)
+  const total = contactStep + 1 + (config.finalQuestion ? 1 : 0);
+  // Event step numbers keep the old scheme (1 was the UK/US screen), so the
+  // per-question report lines up: question i is step i + 2.
+  const evStep = (screen: number) => screen + 2;
   const freeEmail = emailOk(f.email) && isFreeEmail(f.email);
 
   const preview = useRef(false);
 
-  // ?preview=thanks&market=us shows the result screen without sending a lead.
+  // ?market=us switches to the US version (off until the UK is profitable).
+  // ?preview=thanks shows the result screen without sending a lead.
   useEffect(() => {
     const q = new URLSearchParams(location.search);
+    const m: Market = q.get("market") === "us" ? "us" : "uk";
+    marketRef.current = m;
+    setMarket(m);
+    setF((prev) => ({ ...prev, dialCc: m === "us" ? "US" : "GB" }));
     if (q.get("preview") === "thanks") {
-      const m = q.get("market") === "us" ? "us" : "uk";
       preview.current = true;
-      marketRef.current = m;
-      setMarket(m);
       setDone(true);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Step events carry the funnel and market, so the 4 funnels (developers /
@@ -120,16 +132,17 @@ export default function Quiz({
     onceKey?: string,
   ) => {
     if (preview.current) return;
-    trackStep(name, { funnel: config.kind, market: marketRef.current ?? undefined, ...extra }, onceKey);
+    trackStep(name, { funnel: config.kind, market: marketRef.current, ...extra }, onceKey);
   };
 
   useEffect(() => {
-    if (step === contactStep) ev("ContactView", { step: contactStep + 1 });
+    if (step === offerStep) ev("OfferView", { step: evStep(offerStep) });
+    if (step === contactStep) ev("ContactView", { step: evStep(contactStep) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step]);
 
   useEffect(() => {
-    if (done && market) ev("ResultView");
+    if (done) ev("ResultView");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [done, market]);
 
@@ -139,22 +152,16 @@ export default function Quiz({
     track("InitiateCheckout", { content_category: config.kind }, { eventID: "ic_" + eventId.current });
   };
 
-  const pickMarket = (m: Market) => {
-    begin();
-    marketRef.current = m;
-    ev("QuizFunnelStart");
-    ev("QuizStep", { step: 1, question: "market", answer: m }, "QuizStep:1");
-    setMarket(m);
-    setF((prev) => ({ ...prev, dialCc: m === "us" ? "US" : "GB" }));
-    setStep(1);
-  };
-
   const pick = (key: string, value: string) => {
     const i = config.questions.findIndex((q) => q.key === key);
     const q = config.questions[i];
-    // One-tap answers go with the event; typed numbers (deal value, close
-    // rate) stay in the CRM only.
-    ev("QuizStep", { step: i + 2, question: key, answer: q?.options ? value : undefined }, `QuizStep:${i + 2}`);
+    // The first tap starts the funnel (InitiateCheckout + QuizFunnelStart).
+    if (!started.current) {
+      begin();
+      ev("QuizFunnelStart");
+    }
+    // One-tap answers go with the event; typed numbers stay in the CRM only.
+    ev("QuizStep", { step: evStep(i), question: key, answer: q?.options ? value : undefined }, `QuizStep:${evStep(i)}`);
     setA((prev) => ({ ...prev, [key]: value }));
     setStep((s) => s + 1);
   };
@@ -167,7 +174,8 @@ export default function Quiz({
   const submit = async () => {
     if (f.name.trim().length < 2) return fail("name", "Add your name.");
     if (!emailOk(f.email)) return fail("email", "Add a valid email.");
-    if (f.phone.replace(/\D/g, "").length < 6) return fail("phone", "Add your mobile so Connor can reach you.");
+    if (f.phone.replace(/\D/g, "").length < 6) return fail("phone", "Add your phone number so Connor can reach you.");
+    if (f.company.trim().length < 2) return fail("company", "Add your company name.");
     setError("");
     setSubmitting(true);
     const phone = composePhone(f.dialCc, f.phone);
@@ -177,7 +185,7 @@ export default function Quiz({
     track("Lead", { content_category: config.kind, content_name: `quiz_${market}` }, { eventID: eventId.current });
     trackGoogleAdsLead(eventId.current);
     const workEmail = !isFreeEmail(f.email);
-    if (market && config.qualifies?.(market, a, workEmail)) ev("QualifiedLead", { email_type: "work" });
+    if (config.qualifies?.(market, a, workEmail)) ev("QualifiedLead", { email_type: "work" });
 
     // status "partial" is the step at which /api/lead sends the CAPI Lead.
     const payload = {
@@ -189,13 +197,13 @@ export default function Quiz({
       funnel: `quiz_${config.kind}`,
       ...config.lead,
       ...a,
-      ...(market ? config.extraLead?.(market, a) : {}),
+      ...config.extraLead?.(market, a),
       market,
       country: market === "us" ? "US" : "GB",
       status: "partial",
       captured_step: contactStep,
       source: config.lead.location,
-      note: `Quiz (${config.kind}, ${market?.toUpperCase()}): ${answers}`,
+      note: `Quiz (${config.kind}, ${market.toUpperCase()}): ${answers}`,
       page: location.href,
       submitted_at: new Date().toISOString(),
       event_id: eventId.current,
@@ -217,7 +225,7 @@ export default function Quiz({
   const pickFinal = (value: string) => {
     if (!config.finalQuestion) return;
     const fq = config.finalQuestion;
-    ev("BudgetAnswered", { step: finalStep + 1, question: fq.key, answer: value });
+    ev("BudgetAnswered", { step: evStep(finalStep), question: fq.key, answer: value });
     setA((prev) => ({ ...prev, [fq.key]: value }));
     void sendLead({
       ...leadPayload.current,
@@ -231,7 +239,7 @@ export default function Quiz({
   };
 
   const chip =
-    "flex w-full items-center justify-between rounded-2xl border border-[var(--border-default)] bg-white px-5 py-4 text-left text-[16px] font-medium text-navy-900 transition hover:border-sky-500 hover:bg-ice-100/60 active:scale-[.99]";
+    "flex w-full items-center justify-between rounded-2xl border border-[var(--border-default)] bg-white px-5 py-3.5 text-left sm:py-4 text-[16px] font-medium text-navy-900 transition hover:border-sky-500 hover:bg-ice-100/60 active:scale-[.99]";
   const inputCls =
     "mt-1 w-full rounded-xl border border-[var(--border-default)] bg-ice-100/40 px-4 py-3 text-[16px] text-navy-900 outline-none transition placeholder:text-[var(--text-faint)] focus:border-sky-500 focus:bg-white focus:shadow-glow";
   const arrow = (
@@ -240,7 +248,7 @@ export default function Quiz({
     </svg>
   );
 
-  if (done && market) {
+  if (done) {
     const first = f.name.trim().split(/\s+/)[0] ?? "";
     const r = config.result(market, first, a);
     const calendarUrl = bookingSrc({
@@ -307,42 +315,25 @@ export default function Quiz({
           <div className="h-full rounded-full bg-sky-500 transition-all duration-300" style={{ width: `${((step + 1) / total) * 100}%` }} />
         </div>
         <span className="text-[12.5px] tabular-nums text-steel-500">
-          {step + 1}/{total}
+          {step < qCount ? `${qCount - step} quick tap${qCount - step === 1 ? "" : "s"} left` : `${step + 1}/${total}`}
         </span>
       </div>
 
-      {step === 0 && (
-        <div className="mt-6">
-          <h2 className="font-display text-[22px] font-semibold text-navy-900">Where is your company based?</h2>
-          <div className="mt-4 space-y-3">
-            {MARKETS.map(({ m, label, flag }) => (
-              <button key={m} type="button" className={chip} onClick={() => pickMarket(m)}>
-                <span>
-                  <span className="mr-3 text-[20px]">{flag}</span>
-                  {label}
-                </span>
-                {arrow}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {step >= 1 && step < contactStep && (
-        <div className="mt-6" key={step}>
-          <h2 className="font-display text-[22px] font-semibold text-navy-900">{config.questions[step - 1].q}</h2>
-          {config.questions[step - 1].input && market ? (
+      {step < qCount && (
+        <div className="mt-5" key={step}>
+          <h2 className="font-display text-[21px] font-semibold leading-snug text-navy-900 sm:text-[22px]">{config.questions[step].q}</h2>
+          {config.questions[step].input ? (
             <NumberStep
-              key={config.questions[step - 1].key}
-              spec={config.questions[step - 1].input!}
+              key={config.questions[step].key}
+              spec={config.questions[step].input!}
               market={market}
-              initial={a[config.questions[step - 1].key] ?? ""}
-              onNext={(v) => pick(config.questions[step - 1].key, v)}
+              initial={a[config.questions[step].key] ?? ""}
+              onNext={(v) => pick(config.questions[step].key, v)}
             />
           ) : (
-            <div className="mt-4 space-y-3">
-              {(config.questions[step - 1].options ?? []).map((o) => (
-                <button key={o} type="button" className={chip} onClick={() => pick(config.questions[step - 1].key, o)}>
+            <div className="mt-4 space-y-2.5 sm:space-y-3">
+              {optionsFor(config.questions[step], market).map((o) => (
+                <button key={o} type="button" className={chip} onClick={() => pick(config.questions[step].key, o)}>
                   <span>{o}</span>
                   {arrow}
                 </button>
@@ -352,26 +343,51 @@ export default function Quiz({
         </div>
       )}
 
+      {config.offer && step === offerStep && (() => {
+        const o = config.offer!(market, a);
+        return (
+          <div className="mt-6 text-center">
+            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-good/15 text-good" aria-hidden>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                <path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </span>
+            <h2 className="mt-4 font-display text-[clamp(1.45rem,5vw,1.9rem)] font-semibold leading-tight text-navy-900">{o.title}</h2>
+            <p className="mx-auto mt-3 max-w-[26rem] text-[15.5px] leading-relaxed text-steel-700">{o.line}</p>
+            <button
+              type="button"
+              onClick={() => {
+                ev("OfferClick", { step: evStep(offerStep) });
+                setStep(contactStep);
+              }}
+              className="mt-6 w-full rounded-2xl bg-navy-900 px-6 py-4 font-display text-[17px] font-medium text-white shadow-cta transition hover:bg-navy-800"
+            >
+              {o.button}
+            </button>
+          </div>
+        );
+      })()}
+
       {step === contactStep && (
         <div className="mt-6">
-          <h2 className="font-display text-[22px] font-semibold text-navy-900">Where should Connor send your result?</h2>
-          <div className="mt-4 space-y-3" onFocus={() => ev("ContactStart", { step: contactStep + 1 })}>
+          <h2 className="font-display text-[22px] font-semibold text-navy-900">{config.gateway?.heading ?? "Where should Connor send your result?"}</h2>
+          <div className="mt-4 space-y-3" onFocus={() => ev("ContactStart", { step: evStep(contactStep) })}>
             <label className="block text-[14px] font-medium text-steel-700">
               Name
-              <input className={inputCls} autoComplete="name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+              <input className={inputCls} autoComplete="name" value={f.name} onChange={(e) => { setError(""); setF({ ...f, name: e.target.value }); }} />
             </label>
             <label className="block text-[14px] font-medium text-steel-700">
               Work email
-              <input className={inputCls} type="email" autoComplete="email" inputMode="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
+              <input className={inputCls} type="email" autoComplete="email" inputMode="email" value={f.email} onChange={(e) => { setError(""); setF({ ...f, email: e.target.value }); }} />
               {freeEmail && <span className="mt-1 block text-[12.5px] text-steel-500">A work email gets you a faster reply.</span>}
             </label>
             <label className="block text-[14px] font-medium text-steel-700">
-              Mobile
+              Phone number
               <div className="mt-1 flex gap-2">
                 <select
                   aria-label="Country dialling code"
                   value={f.dialCc}
-                  onChange={(e) => setF({ ...f, dialCc: e.target.value })}
+                  onChange={(e) => { setError(""); setF({ ...f, dialCc: e.target.value }); }}
                   className="w-[6.5rem] shrink-0 rounded-xl border border-[var(--border-default)] bg-ice-100/40 px-2 py-3 text-[15px] text-navy-900"
                 >
                   {PRIORITY_ISO2.map((iso) => {
@@ -383,12 +399,12 @@ export default function Quiz({
                     <option key={c.iso2} value={c.iso2}>{c.flag} {c.dial} {c.name}</option>
                   ))}
                 </select>
-                <input className={inputCls.replace("mt-1 w-full", "min-w-0 flex-1")} type="tel" autoComplete="tel-national" inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
+                <input className={inputCls.replace("mt-1 w-full", "min-w-0 flex-1")} type="tel" autoComplete="tel-national" inputMode="tel" value={f.phone} onChange={(e) => { setError(""); setF({ ...f, phone: e.target.value }); }} />
               </div>
             </label>
             <label className="block text-[14px] font-medium text-steel-700">
-              Company <span className="font-normal text-steel-500">(optional)</span>
-              <input className={inputCls} autoComplete="organization" value={f.company} onChange={(e) => setF({ ...f, company: e.target.value })} />
+              Company name
+              <input className={inputCls} autoComplete="organization" value={f.company} onChange={(e) => { setError(""); setF({ ...f, company: e.target.value }); }} />
             </label>
             {error && <ErrorLine>{error}</ErrorLine>}
             <button
@@ -397,7 +413,7 @@ export default function Quiz({
               onClick={submit}
               className="w-full rounded-2xl bg-navy-900 px-6 py-4 font-display text-[17px] font-medium text-white shadow-cta transition hover:bg-navy-800 disabled:opacity-60"
             >
-              {submitting ? "Sending…" : "See my result"}
+              {submitting ? "Sending…" : (config.gateway?.button ?? "See my result")}
             </button>
             <p className="text-center text-[12.5px] text-steel-500">
               No spam. By continuing you agree to our{" "}
@@ -407,7 +423,7 @@ export default function Quiz({
         </div>
       )}
 
-      {config.finalQuestion && step === finalStep && market && (
+      {config.finalQuestion && step === finalStep && (
         <div className="mt-6">
           <p className="eyebrow text-[11px] text-sky-600">Thanks{f.name.trim() ? `, ${f.name.trim().split(/\s+/)[0]}` : ""}. One last question</p>
           <h2 className="mt-2 font-display text-[22px] font-semibold text-navy-900">{config.finalQuestion.q}</h2>
