@@ -45,7 +45,9 @@ export type StepEvent =
   | "ContactError"
   | "QualifiedLead"
   | "BudgetAnswered"
-  | "ResultView";
+  | "ResultView"
+  | "OfferView"
+  | "OfferClick";
 
 const GA4_NAMES: Record<StepEvent, string> = {
   QuizFunnelStart: "quiz_funnel_start",
@@ -56,6 +58,8 @@ const GA4_NAMES: Record<StepEvent, string> = {
   QualifiedLead: "qualified_lead",
   BudgetAnswered: "budget_answered",
   ResultView: "result_view",
+  OfferView: "offer_view",
+  OfferClick: "offer_click",
 };
 
 const sentSteps = new Set<string>();

@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import Script from "next/script";
 import { display, sans, mono } from "@/lib/fonts";
 import "./globals.css";
 
@@ -47,34 +46,32 @@ export default function RootLayout({
       <body>
         {children}
 
-        {/* Google tag (Google Ads). Plain <script> tags, not next/script:
-            Google's tag detection reads the initial HTML, and afterInteractive
-            injects after hydration, so it would report "no Google tag found".
-            Config only here; the lead conversion fires in Funnel.tsx. GA4 shares
-            the same tag. */}
+        {/* Tracking, deferred (14 Dec 2026): Google (Ads + GA4), the Meta
+            pixel, Clarity and Leadpipe used to load before the page became
+            interactive on mobile. This one inline script defines the gtag /
+            dataLayer, fbq and clarity queue stubs and queues config, init and
+            PageView straight away, then loads the real scripts on the first
+            pointerdown, keydown, touchstart or scroll, or 2.5s after load,
+            whichever comes first. Events fired before then sit in the queues
+            and are sent when the scripts arrive, so nothing is lost. */}
         <script
-          async
-          src={`https://www.googletagmanager.com/gtag/js?id=${GOOGLE_ADS_ID}`}
-        />
-        <script
-          id="gtag-init"
+          id="deferred-tracking"
           dangerouslySetInnerHTML={{
-            __html: `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${GOOGLE_ADS_ID}');gtag('config','${GA4_ID}');`,
+            __html: `(function(w,d){
+w.dataLayer=w.dataLayer||[];w.gtag=w.gtag||function(){w.dataLayer.push(arguments);};
+w.gtag('js',new Date());w.gtag('config','${GOOGLE_ADS_ID}');w.gtag('config','${GA4_ID}');
+if(!w.fbq){var n=w.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments);};if(!w._fbq)w._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];}
+w.fbq('init','${META_PIXEL_ID}');w.fbq('track','PageView');
+w.clarity=w.clarity||function(){(w.clarity.q=w.clarity.q||[]).push(arguments);};
+var done=false,evs=['pointerdown','keydown','touchstart','scroll'];
+function load(){if(done)return;done=true;
+evs.forEach(function(e){w.removeEventListener(e,load,{passive:true});});
+['https://www.googletagmanager.com/gtag/js?id=${GOOGLE_ADS_ID}','https://connect.facebook.net/en_US/fbevents.js','https://www.clarity.ms/tag/${CLARITY_ID}','${LEADPIPE_SRC}'].forEach(function(src){var t=d.createElement('script');t.async=true;t.src=src;d.head.appendChild(t);});}
+evs.forEach(function(e){w.addEventListener(e,load,{passive:true});});
+if(d.readyState==='complete'){setTimeout(load,2500);}else{w.addEventListener('load',function(){setTimeout(load,2500);});}
+})(window,document);`,
           }}
         />
-
-        {/* Meta Pixel */}
-        <Script id="meta-pixel" strategy="afterInteractive">
-          {`!function(f,b,e,v,n,t,s)
-          {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
-          n.callMethod.apply(n,arguments):n.queue.push(arguments)};
-          if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
-          n.queue=[];t=b.createElement(e);t.async=!0;
-          t.src=v;s=b.getElementsByTagName(e)[0];
-          s.parentNode.insertBefore(t,s)}(window,document,'script',
-          'https://connect.facebook.net/en_US/fbevents.js');
-          fbq('init','${META_PIXEL_ID}');fbq('track','PageView');`}
-        </Script>
         <noscript>
           <img
             height="1"
@@ -84,18 +81,6 @@ export default function RootLayout({
             src={`https://www.facebook.com/tr?id=${META_PIXEL_ID}&ev=PageView&noscript=1`}
           />
         </noscript>
-
-        {/* Leadpipe visitor tracking */}
-        <Script id="leadpipe" src={LEADPIPE_SRC} strategy="afterInteractive" />
-
-        {/* Microsoft Clarity */}
-        <Script id="clarity" strategy="afterInteractive">
-          {`(function(c,l,a,r,i,t,y){
-              c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
-              t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
-              y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
-          })(window, document, "clarity", "script", "${CLARITY_ID}");`}
-        </Script>
       </body>
     </html>
   );

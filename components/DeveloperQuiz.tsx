@@ -2,6 +2,7 @@
 
 import QuizPage, { type QuizTestimonial } from "@/components/QuizPage";
 import type { QuizConfig } from "@/components/Quiz";
+import type { DevHero } from "@/lib/hero-variants";
 
 // Developer quiz. Claims are the verified ones only (story-ad-copy config):
 // AI engineers building with Claude Code, full time, from £1,500 a month, no
@@ -9,10 +10,12 @@ import type { QuizConfig } from "@/components/Quiz";
 // No price in this funnel (Dan, 3 Dec 2026): pricing is for the call.
 // Budget is asked after the contact step, so the lead is captured first
 // (Dan, 3 Dec 2026; replaces "never ask budget" for this quiz only).
-// The offer is a free line-by-line build plan, walked through on the call;
-// it matches the Timeliner ads' "line by line breakdown" and "we'll show you
-// how" (Dan, 7 Dec 2026). "No minimum term, month to month" approved the same
-// day. Pricing stays off the page.
+// The offer (Dan, 14 Dec 2026, do not change): "Get access to the best AI
+// engineers who build in Claude Code." Not a build plan. "Available now" is
+// backed by the verified "three engineer profiles within 48 hours". "No
+// minimum term, month to month" approved 7 Dec. Pricing stays off the page.
+// Flow (14 Dec): three one-tap questions plus the blocker hook, a commitment
+// screen, the gateway form (Lead), then budget.
 
 // Products our engineers have built, with the numbers Dan gave on 3 Dec 2026
 // (revenue toned down by Dan the same day: Leadey $100k+, Beekey $75k+).
@@ -161,25 +164,65 @@ const TESTIMONIALS: QuizTestimonial[] = [
   },
 ];
 
+// Compact case cards for the desktop side column: what each product was
+// quoted elsewhere and what our engineers built it for (UK figures).
+function CaseColumn() {
+  return (
+    <div className="space-y-3">
+      <p className="eyebrow text-[11px] text-sky-600">Built by our engineers</p>
+      {CASES.map((w) => {
+        const less = Math.floor((1 - w.built.uk / w.quoted.uk) * 100);
+        return (
+          <article key={w.name} className="flex gap-4 rounded-2xl border border-[var(--border-default)] bg-white p-3 shadow-sm">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={w.img} alt="" className="h-20 w-28 shrink-0 rounded-xl object-cover object-top" loading="lazy" />
+            <div className="min-w-0">
+              <p className="font-display text-[16px] font-semibold text-navy-900">{w.name}</p>
+              <p className="mt-0.5 text-[13px] text-steel-600">
+                Quoted <span className="line-through decoration-rose-400/80">£{w.quoted.uk.toLocaleString("en-GB")}</span> · built for{" "}
+                <span className="font-semibold text-navy-900">£{w.built.uk.toLocaleString("en-GB")}</span>
+              </p>
+              <p className="mt-1 text-[12.5px] text-steel-500">
+                <span className="font-semibold text-good">{less}% less</span> · {w.stats.map((st) => `${st.nUk ?? st.n} ${st.l}`).join(" · ")}
+              </p>
+            </div>
+          </article>
+        );
+      })}
+    </div>
+  );
+}
+
+const DEFAULT_HERO: DevHero = {
+  eyebrow: "AI engineers, available now",
+  headline: "Get access to the best AI engineers who build in Claude Code.",
+  sub: "Full-time engineers on your product. See three engineer profiles within 48 hours. No placement fee, month to month.",
+};
+
 const config: QuizConfig = {
   kind: "developers",
-  // Offer reworded by Dan, 11 Dec 2026: access to Claude Code engineers now.
-  // "Now" is backed by the verified "three engineer profiles within 48 hours".
-  eyebrow: "AI engineers, available now",
-  headline: "Get access to AI engineers who build in Claude Code.",
-  sub: "Full-time engineers on your product. Answer a few quick taps and see three engineer profiles within 48 hours. No placement fee, month to month.",
+  ...DEFAULT_HERO,
   questions: [
+    {
+      key: "blocker",
+      q: "What's stopping you building it?",
+      options: ["Agency quotes are too high", "Can't find good developers", "Built it with AI tools, now stuck", "No technical co-founder"],
+    },
     { key: "build", q: "What are you building?", options: ["A SaaS product", "An AI feature or agent", "An internal tool", "Something else"] },
     {
       key: "build_stage",
       q: "Where is it at?",
       options: ["Just an idea", "Building the first version", "Built it with AI tools, now stuck", "Live with users", "Scaling"],
     },
-    { key: "build_plan", q: "How do you plan to build it?", options: ["Build it myself", "Hire developers", "Use a software agency", "Not decided yet"] },
-    { key: "quote_status", q: "Have you spoken to any software companies?", options: ["Yes, and I have a price", "Yes, still talking", "Not yet"] },
     { key: "timeline", q: "When do you want to start?", options: ["Now", "This month", "Next quarter", "Just exploring"] },
   ],
   lead: { service: "Hire engineers", demand_type: "Engineering", role: "Developer", location: "quiz - developers" },
+  offer: () => ({
+    title: "Good news: we can help you build this.",
+    line: "We have AI engineers who build in Claude Code available now, matched to what you told us.",
+    button: "See available engineers for your project",
+  }),
+  gateway: { heading: "Get access to available engineers", button: "Get access" },
   finalQuestion: {
     key: "budget",
     q: "What's your budget to build it?",
@@ -189,10 +232,10 @@ const config: QuizConfig = {
     },
   },
   result: () => ({
-    title: "Good news: we can build this.",
-    sub: "Book your call below and Connor will walk you through your plan.",
+    title: "You're in. Let's match your engineers.",
+    sub: "Book your call below and Connor will walk you through the engineers available for your project.",
     points: [
-      "Your line-by-line plan: what we'd build or fix first, how long it takes, and what it costs.",
+      "AI engineers who build in Claude Code, full time on your product.",
       "Three engineer profiles within 48 hours of the call.",
       "No minimum term. Month to month, no placement fee.",
     ],
@@ -200,7 +243,8 @@ const config: QuizConfig = {
   bookingNote: "Developer quiz",
   showcase: (market) => <Showcase market={market} />,
   // Worth a sales call: a work email, past the idea stage, and not just
-  // exploring. Budget is asked after the contact step, so it isn't used here.
+  // exploring. Unchanged on 14 Dec (QualifiedLead is what the ads optimise
+  // on). Budget is asked after the form, so it isn't used here.
   qualifies: (_m, a, workEmail) => workEmail && a.build_stage !== "Just an idea" && a.timeline !== "Just exploring",
 };
 
@@ -218,10 +262,11 @@ const TICKER = [
   ...["Scylla", "The Care App", "Hyrra"].map((name) => ({ name, stat: "Built by our engineers" })),
 ];
 
-export default function DeveloperQuiz() {
+export default function DeveloperQuiz({ hero }: { hero?: DevHero | null }) {
   return (
     <QuizPage
-      config={config}
+      config={hero ? { ...config, ...hero } : config}
+      aside={<CaseColumn />}
       testimonials={TESTIMONIALS}
       ticker={TICKER}
       proof={[

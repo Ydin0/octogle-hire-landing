@@ -90,3 +90,30 @@ export function pickHero(params: {
   }
   return COST;
 }
+
+// Developer quiz (/developers): headline matched to the ad that was clicked.
+// Built from the "quote" and "timeline" heroes above, without the price,
+// because the developer funnel shows no price (Dan, 3 Dec 2026). Everything
+// else keeps the quiz's default headline.
+export type DevHero = { eyebrow: string; headline: string; sub: string };
+
+const DEV_HEROES: Record<"quote" | "timeline", DevHero> = {
+  quote: {
+    eyebrow: "For companies already building a product",
+    headline: "Quoted £200k to build it? Get AI engineers who build in Claude Code instead.",
+    sub: "Full-time engineers on your product. See three engineer profiles within 48 hours. No placement fee, month to month.",
+  },
+  timeline: {
+    eyebrow: "AI engineers who build in Claude Code",
+    headline: "Brief us Monday. Three engineer profiles by Wednesday.",
+    sub: "Get access to the best AI engineers who build in Claude Code, full time on your product. No placement fee, month to month.",
+  },
+};
+
+export function matchHero(params: Record<string, string | string[] | undefined>): DevHero | null {
+  const first = (x?: string | string[]) => (Array.isArray(x) ? x[0] : x);
+  const ad = (first(params.utm_content) ?? "").toLowerCase();
+  if (ad.includes("200k") || ad.includes("saas")) return DEV_HEROES.quote;
+  if (ad.includes("timeliner")) return DEV_HEROES.timeline;
+  return null;
+}
