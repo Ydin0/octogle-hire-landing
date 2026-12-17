@@ -146,12 +146,11 @@ export default function JoinFunnel() {
     <div className="min-h-[100dvh] bg-[#f2f9fa] bg-[radial-gradient(70%_45%_at_50%_0%,rgba(102,184,214,.18),transparent_70%)]">
       <main className="mx-auto max-w-[34rem] px-4 pb-14 pt-6 sm:px-6 sm:pt-12">
         <div className="text-center">
-          <p className="eyebrow text-[11px] text-sky-600">We&rsquo;re hiring &middot; Sales</p>
-          <h1 className="mt-2 font-display text-[clamp(1.7rem,7vw,2.9rem)] font-semibold leading-[1.08] tracking-tight text-navy-900">
-            Join the sales team behind Leadey and OctogleHire.
+          <h1 className="font-display text-[clamp(1.9rem,8vw,3.1rem)] font-semibold leading-[1.08] tracking-tight text-navy-900">
+            We&rsquo;re hiring sales people.
           </h1>
           <p className="mx-auto mt-3 max-w-[30rem] text-[15.5px] leading-relaxed text-steel-700 sm:mt-4 sm:text-[16.5px]">
-            We build software and sell it, with the implementation that goes with it. Hiring setters, sales reps and 360 headhunters now.
+            Are you in sales? Apply.
           </p>
         </div>
 
