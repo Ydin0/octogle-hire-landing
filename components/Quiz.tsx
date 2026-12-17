@@ -26,7 +26,7 @@ import { DIAL_CODES, PRIORITY_ISO2, composePhone } from "@/lib/dial-codes";
 export type Market = "uk" | "us";
 
 export type QuizConfig = {
-  kind: "developers" | "sdrs";
+  kind: "developers" | "sdrs" | "sales";
   eyebrow: string;
   headline: string;
   sub: string;
